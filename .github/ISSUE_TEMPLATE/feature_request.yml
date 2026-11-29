@@ -1,0 +1,15 @@
+name: Feature request
+description: Suggest an improvement for RGBender
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+      description: Describe the workflow you want to improve.
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: Proposed change
+      description: Include any relevant hardware or Windows details.

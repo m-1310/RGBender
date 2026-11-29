@@ -1,0 +1,16 @@
+# Changelog
+
+## 0.2.8
+
+- Removed the Razer lighting tab and disabled Razer detection and playback. Existing Razer settings remain available for compatibility.
+- Retained WiZ lighting, Gigabyte fan controls, saved profiles, and grouped hardware readings.
+
+## 0.2.7
+
+- Changed the fan speed range to 120 seconds per cycle at 5% and 8 seconds at 100%.
+- Added the full cycle period to the fan speed control.
+
+## 0.2.6
+
+- Added named lighting profiles and background startup at Windows sign-in.
+- Added configurable fan transition smoothing and improved WiZ screen-sync smoothing.

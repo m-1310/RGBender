@@ -1,0 +1,23 @@
+# .NET and editor output
+[Bb]in/
+[Oo]bj/
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+TestResults/
+*.trx
+
+# Local configuration
+.env
+.env.*
+!.env.example
+
+# Installer, generated graphs, and local diagnostics
+/artifacts/
+/packaging/stage/
+/graphify-out/
+*.msi
+*.zip
+*.log

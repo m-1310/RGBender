@@ -1,0 +1,69 @@
+<UserControl x:Class="RGBender.RazerPane" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:RGBender">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Margin="26,18,26,20">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <DockPanel Margin="0,0,0,16">
+                <Button x:Name="RefreshButton" DockPanel.Dock="Right" VerticalAlignment="Center" Content="_Refresh devices" Click="RefreshClicked"/>
+                <StackPanel><TextBlock Text="Razer lighting" FontSize="27" FontWeight="SemiBold"/>
+                    <TextBlock Text="One effect for the keyboard and mouse" Style="{DynamicResource MutedText}" Margin="0,3,0,0"/></StackPanel>
+            </DockPanel>
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="3*" MinWidth="220"/><ColumnDefinition Width="14"/><ColumnDefinition Width="7*"/></Grid.ColumnDefinitions>
+                <Border Style="{DynamicResource Surface}">
+                    <StackPanel MinHeight="245">
+                        <TextBlock Text="Linked devices" Style="{DynamicResource PanelTitle}"/>
+                        <ItemsControl x:Name="Devices" Margin="0,12,0,0">
+                            <ItemsControl.ItemTemplate><DataTemplate>
+                                <Border Background="{DynamicResource Field}" BorderBrush="{DynamicResource Stroke}" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,0,0,7">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding Type}" Style="{DynamicResource MutedText}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate></ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock x:Name="EmptyState" Style="{DynamicResource MutedText}" Text="Looking for Razer devices…" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Style="{DynamicResource Surface}">
+                    <StackPanel>
+                        <TextBlock Text="Shared effect" Style="{DynamicResource PanelTitle}" Margin="0,0,0,11"/>
+                        <WrapPanel x:Name="EffectButtons" Margin="0,0,0,11">
+                            <RadioButton Content="Static" Tag="Static" GroupName="RazerEffect" IsChecked="True" Checked="ModeChanged"/>
+                            <RadioButton Content="Breathing" Tag="Breathing" GroupName="RazerEffect" Checked="ModeChanged"/>
+                            <RadioButton Content="Spectrum" Tag="Spectrum" GroupName="RazerEffect" Checked="ModeChanged"/>
+                            <RadioButton Content="Pulse" Tag="Pulse" GroupName="RazerEffect" Checked="ModeChanged"/>
+                            <RadioButton Content="Color fade" Tag="ColorFade" GroupName="RazerEffect" Checked="ModeChanged"/>
+                            <RadioButton Content="Off" Tag="Off" GroupName="RazerEffect" Checked="ModeChanged"/>
+                        </WrapPanel>
+                        <WrapPanel x:Name="ColorOptions" Margin="0,0,0,11">
+                            <Label Target="{Binding ElementName=ColorInput}" Content="_Color" Padding="0" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Muted}" Margin="0,0,9,0"/>
+                            <Button Background="#BFADFF" Width="33" Padding="0" Margin="0,0,5,0" Tag="#BFADFF" Click="PresetClicked" ToolTip="Lavender" AutomationProperties.Name="Lavender"/>
+                            <Button Background="#71C9FF" Width="33" Padding="0" Margin="0,0,5,0" Tag="#71C9FF" Click="PresetClicked" ToolTip="Sky blue" AutomationProperties.Name="Sky blue"/>
+                            <Button Background="#F7A462" Width="33" Padding="0" Margin="0,0,8,0" Tag="#F7A462" Click="PresetClicked" ToolTip="Amber" AutomationProperties.Name="Amber"/>
+                            <local:ColorPickerButton x:Name="ColorInput" Style="{DynamicResource {x:Type Button}}" AutomationProperties.Name="Razer primary color"/>
+                        </WrapPanel>
+                        <StackPanel x:Name="AlternateColor" Orientation="Horizontal" Margin="0,0,0,9" Visibility="Collapsed">
+                            <Label Target="{Binding ElementName=SecondColorInput}" Content="Second color" Padding="0" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Margin="0,0,9,0"/>
+                            <local:ColorPickerButton x:Name="SecondColorInput" ColorHex="#71C9FF" Style="{DynamicResource {x:Type Button}}" AutomationProperties.Name="Razer second color"/>
+                        </StackPanel>
+                        <TextBlock Style="{DynamicResource MutedText}" Text="{Binding ElementName=Brightness, Path=Value, StringFormat=Brightness {0:0}%}"/>
+                        <Slider x:Name="Brightness" Minimum="0" Maximum="100" Value="70" TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="Shared brightness"/>
+                        <TextBlock Style="{DynamicResource MutedText}" Text="{Binding ElementName=Speed, Path=Value, StringFormat=Effect speed {0:0}%}" Margin="0,6,0,0"/>
+                        <Slider x:Name="Speed" Minimum="5" Maximum="100" Value="50" TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="Shared effect speed"/>
+
+                        <TextBlock Style="{DynamicResource MutedText}" Text="{Binding ElementName=Smoothness, Path=Value, StringFormat=Transition smoothing {0:0}%}" Margin="0,6,0,0"/>
+                        <Slider x:Name="Smoothness" Minimum="0" Maximum="100" Value="80" TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="Razer transition smoothing"/>
+                        <WrapPanel Margin="0,12,0,0">
+                            <Button x:Name="ApplyButton" Content="_Apply and save" Click="ApplyClicked" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,0"/>
+                            <Button x:Name="StopButton" Content="Clear saved effect" Click="ClearClicked"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+            <TextBlock x:Name="Status" Grid.Row="2" Style="{DynamicResource MutedText}" Margin="1,10,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

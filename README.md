@@ -1,0 +1,31 @@
+<img src="Assets/RGBender.png" alt="RGBender bulb logo" width="72" />
+
+# RGBender
+
+RGBender is a Windows x64 desktop app for WiZ lighting, Gigabyte fan LEDs, and live hardware monitoring. It uses C# and Windows Presentation Foundation on .NET 10.
+
+## Features
+
+- **WiZ lights** discovers compatible bulbs on the local network. Set power, color, and brightness for each bulb, assign left and right positions, or sync bulb colors to the primary display.
+- **Fan lighting** controls LEDs on mapped Gigabyte RGB and ARGB headers. Effects include Static, Breathing, Pulse, Spectrum, Wave, Color Fade, Chase, and Off. The speed slider shows the duration of a full cycle. Fan speed is managed separately by the motherboard.
+- **Lighting profiles** save WiZ and fan lighting together. RGBender restores active settings at launch and can continue playback in the system tray.
+- **Hardware monitor** groups live CPU, GPU, memory, storage, and network readings. Available sensors vary by hardware and drivers.
+
+Razer lighting is disabled in 0.2.8. Existing Razer settings are retained for compatibility with previous installs.
+
+## Install and use
+
+Open the Windows x64 MSI from [Releases](../../releases) when an installer is available, or [build one locally](BUILD.md). The MSI installs per user and includes the RGBender runtime, a private OpenRGB engine, and dependency notices. Local builds are unsigned.
+
+In **WiZ lights**, enable local communication in the WiZ app, then discover your bulbs or add them by private IPv4 address. In **Fan lighting**, map the header that is physically connected to your fan LEDs and enter the actual LED count for an addressable header. Use **Apply and save** to remember the effect on that output.
+
+In **Settings**, enable Windows startup to restore lighting when you sign in. Animated effects and screen sync run while RGBender is active in the tray. Settings and profiles stay in `%AppData%\RGBender` when you update the app.
+
+## Develop and contribute
+
+- [Build from source](BUILD.md)
+- [Contributing guide](CONTRIBUTING.md)
+- [Changelog](CHANGELOG.md)
+- [Project license](LICENSE) and [third-party notices](packaging/ThirdPartyNotices.txt)
+
+RGBender source and documentation use the MIT License. OpenRGB and LibreHardwareMonitor retain their upstream licenses.

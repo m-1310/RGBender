@@ -1,0 +1,13 @@
+RGBender's installer includes the MIT license for this project's source code.
+The installer includes an unmodified OpenRGB 1.1 portable Windows x64 build as a separate executable.
+The OpenRGB GPL version 2 license and corresponding upstream source archive are also included.
+Upstream release: https://openrgb.org/releases.html
+Source tag: https://codeberg.org/OpenRGB/OpenRGB/src/tag/release_1.1
+
+The OpenRGB portable package includes its upstream Qt and other runtime libraries.
+The upstream source archive contains the OpenRGB dependency notices and component sources where supplied by OpenRGB.
+Qt licensing and source: https://www.qt.io/licensing/open-source-lgpl-obligations and https://download.qt.io/archive/qt/
+
+RGBender uses LibreHardwareMonitorLib 0.9.6 for read-only telemetry under MPL 2.0.
+Source and additional upstream notices: https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/tree/v0.9.6
+The software accesses only readings exposed by the device, driver, or operating system.

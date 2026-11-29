@@ -1,0 +1,380 @@
+using System.Globalization;
+using System.IO;
+using System.Net.Sockets;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+
+namespace RGBender;
+
+public partial class FanLightingPane : UserControl
+{
+    private readonly SettingsStore settings = new();
+    private readonly CancellationTokenSource lifetime = new();
+    private List<FanOutput> outputs = [];
+    private RgbController? board;
+    private OpenRgbClient? client;
+    private bool busy;
+    private bool refreshed;
+    private CancellationTokenSource? animation;
+    private Task? activeAnimation;
+    private Task? animationFrames;
+
+    public FanLightingPane()
+    {
+        InitializeComponent();
+        UpdateSpeedSummary((int)Speed.Value);
+        UpdateEffectControls();
+        UpdateControls();
+    }
+
+    internal bool IsUpdating => busy;
+
+    internal async Task<bool> RestoreAsync(IReadOnlyList<FanOutput> desired)
+    {
+        bool restored = false;
+        await RunAsync(async () =>
+        {
+            await StopAnimationAsync();
+            outputs = desired.ToList();
+            UpdateLists();
+            FanOutput[] saved = outputs.Where(output => output.HasColor).ToArray();
+            if (saved.Length == 0)
+            {
+                restored = true;
+                return;
+            }
+
+            await ReadHeadersAsync();
+            FanOutput[] available = saved.Where(output => board?.Zones.Any(zone =>
+                IsFanHeader(zone) && zone.Name == output.Header) == true).ToArray();
+            try
+            {
+                foreach (FanOutput output in available)
+                    await ApplyOutputAsync(output);
+            }
+            finally { StartAnimation(); }
+
+            restored = available.Length == saved.Length;
+            Status.Text = restored ? "Saved fan lighting restored." :
+                $"Unavailable fan outputs: {string.Join(", ", saved.Except(available).Select(output => output.Name))}.";
+        });
+        return restored;
+    }
+
+    internal async Task ActivateAsync()
+    {
+        if (!refreshed)
+            await RunAsync(ReadHeadersAsync);
+    }
+
+    private async void RefreshClicked(object sender, RoutedEventArgs e) => await RunAsync(ReadHeadersAsync);
+
+    private async Task ReadHeadersAsync()
+    {
+        Status.Text = "Reading fan lighting headers…";
+        client = await ((App)Application.Current).Engine.ConnectAsync(lifetime.Token);
+        var controllers = await client.DiscoverAsync(lifetime.Token);
+        board = controllers.FirstOrDefault(device => device.Kind == 0 &&
+            device.Vendor.Equals("Gigabyte", StringComparison.OrdinalIgnoreCase) && device.Zones.Any(IsFanHeader));
+        refreshed = true;
+        UpdateLists((OutputList.SelectedItem as FanOutput)?.Header);
+        Status.Text = board is null ? "No supported Gigabyte fan lighting controller detected." :
+            $"{board.Zones.Count(IsFanHeader)} RGB headers detected. Map the headers your fans use.";
+    }
+
+    private static bool IsFanHeader(RgbZone zone) =>
+        (zone.Name.StartsWith("D_LED", StringComparison.OrdinalIgnoreCase) &&
+            int.TryParse(zone.Name.AsSpan(5), NumberStyles.None, CultureInfo.InvariantCulture, out _)) ||
+        (zone.Name.StartsWith("LED_C", StringComparison.OrdinalIgnoreCase) &&
+            int.TryParse(zone.Name.AsSpan(5), NumberStyles.None, CultureInfo.InvariantCulture, out _));
+
+    private void UpdateLists(string? selectedHeader = null)
+    {
+        OutputList.ItemsSource = outputs.ToArray();
+        OutputList.SelectedItem = outputs.FirstOrDefault(output => output.Header == selectedHeader) ?? outputs.FirstOrDefault();
+        EmptyOutputs.Visibility = outputs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        MappingPanel.IsExpanded = outputs.Count == 0;
+        HeaderList.ItemsSource = board?.Zones.Where(zone => IsFanHeader(zone) &&
+            (zone.LedCount != 0 || zone.MaxLeds != 0) && outputs.All(output => output.Header != zone.Name)).ToArray();
+        HeaderList.DisplayMemberPath = "Label";
+        if (HeaderList.Items.Count > 0)
+            HeaderList.SelectedIndex = 0;
+        UpdateControls();
+    }
+
+    private void OutputChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (OutputList.SelectedItem is FanOutput output)
+        {
+            EditorTitle.Text = output.Name;
+            ColorInput.ColorHex = output.Color;
+            SecondColorInput.ColorHex = output.SecondColor;
+            Brightness.Value = output.Brightness;
+            Speed.Value = output.Speed;
+            Smoothness.Value = output.Smoothness;
+            foreach (RadioButton button in EffectButtons.Children.OfType<RadioButton>())
+                button.IsChecked = Equals(button.Tag, output.Effect.ToString());
+            UpdateEffectControls();
+        }
+        else
+        {
+            EditorTitle.Text = "Fan color";
+        }
+        UpdateControls();
+    }
+
+    private void HeaderChanged(object sender, SelectionChangedEventArgs e)
+    {
+        var zone = HeaderList.SelectedItem as RgbZone;
+        CountPanel.Visibility = zone is not null && zone.MinLeds != zone.MaxLeds ? Visibility.Visible : Visibility.Collapsed;
+        LedCount.Text = zone is { LedCount: > 0 } ? zone.LedCount.ToString(CultureInfo.InvariantCulture) : "";
+        CountHint.Text = zone is not null ? $"Enter the actual LED count ({Math.Max(1u, zone.MinLeds)}–{zone.MaxLeds})." : "";
+        UpdateControls();
+    }
+
+    private void UpdateControls()
+    {
+        bool ready = !busy && !lifetime.IsCancellationRequested;
+        RefreshButton.IsEnabled = OutputList.IsEnabled = MappingPanel.IsEnabled = ready;
+        AddButton.IsEnabled = ready && HeaderList.SelectedItem is RgbZone && board is not null;
+        Editor.IsEnabled = ready && OutputList.SelectedItem is FanOutput;
+    }
+
+    private FanEffect SelectedEffect => EffectButtons?.Children.OfType<RadioButton>()
+        .FirstOrDefault(button => button.IsChecked == true)?.Tag is string name && Enum.TryParse(name, out FanEffect effect)
+        ? effect : FanEffect.Static;
+
+    private void SpeedChanged(object sender, RoutedPropertyChangedEventArgs<double> e) =>
+        UpdateSpeedSummary((int)e.NewValue);
+
+    private void UpdateSpeedSummary(int speed)
+    {
+        if (SpeedSummary is null)
+            return;
+
+        double seconds = FanOutput.CycleSeconds(speed);
+        string duration = seconds >= 60 ? $"{seconds / 60:0.##} min" : $"{seconds:0.#} s";
+        SpeedSummary.Text = $"Effect speed {speed}% · {duration} per cycle";
+    }
+
+    private void EffectChanged(object sender, RoutedEventArgs e) => UpdateEffectControls();
+
+    private void UpdateEffectControls()
+    {
+        if (ColorOptions is null || Brightness is null || SpeedOptions is null)
+            return;
+
+        FanEffect effect = SelectedEffect;
+        ColorOptions.IsEnabled = effect is not (FanEffect.Off or FanEffect.Spectrum);
+        AlternateColor.Visibility = effect is FanEffect.ColorFade or FanEffect.Chase ? Visibility.Visible : Visibility.Collapsed;
+        Brightness.IsEnabled = effect != FanEffect.Off;
+        SpeedOptions.IsEnabled = effect is not (FanEffect.Off or FanEffect.Static);
+    }
+
+    private void PresetClicked(object sender, RoutedEventArgs e) => ColorInput.ColorHex = (string)((Button)sender).Tag;
+
+    private async void AddClicked(object sender, RoutedEventArgs e)
+    {
+        if (HeaderList.SelectedItem is not RgbZone zone || board is null || client is null)
+            return;
+        string name = OutputName.Text.Trim();
+        if (name.Length == 0)
+            name = $"Fan {outputs.Count + 1}";
+
+        uint count = zone.LedCount;
+        if (zone.MinLeds != zone.MaxLeds && (!uint.TryParse(LedCount.Text, out count) ||
+                count < Math.Max(1u, zone.MinLeds) || count > zone.MaxLeds || count > ushort.MaxValue))
+        {
+            Status.Text = "Enter the number of LEDs wired to the selected header.";
+            return;
+        }
+
+        await RunAsync(async () =>
+        {
+            board = await client.ConfigureZoneAsync(board, zone, count, lifetime.Token);
+            var output = new FanOutput(zone.Name, name, count);
+            SaveOutputs([.. outputs, output]);
+            OutputName.Clear();
+            UpdateLists(output.Header);
+            Status.Text = $"{name} is mapped to {zone.Name}.";
+        });
+    }
+
+    private async void ApplyClicked(object sender, RoutedEventArgs e)
+    {
+        if (OutputList.SelectedItem is not FanOutput output)
+            return;
+
+        FanEffect effect = SelectedEffect;
+        bool hasColor = RgbColor.TryParse(ColorInput.ColorHex, out RgbColor color);
+        if (effect is not (FanEffect.Off or FanEffect.Spectrum) && !hasColor)
+        {
+            Status.Text = "Pick a color first.";
+            return;
+        }
+
+        await RunAsync(async () =>
+        {
+            if (board is null || client is null)
+                await ReadHeadersAsync();
+
+            await StopAnimationAsync();
+            try
+            {
+                var update = output with
+                {
+                    Color = hasColor ? color.Hex : output.Color,
+                    SecondColor = SecondColorInput.ColorHex,
+                    Brightness = (int)Brightness.Value,
+                    Effect = effect,
+                    Speed = (int)Speed.Value,
+                    Smoothness = (int)Smoothness.Value,
+                    HasColor = true
+                };
+                await ApplyOutputAsync(update);
+                SaveOutputs(outputs.Select(item => item.Header == output.Header ? update : item).ToList());
+                UpdateLists(update.Header);
+                Status.Text = $"Saved and applied {effect} to {update.Name}.";
+            }
+            finally
+            {
+                StartAnimation();
+            }
+        });
+    }
+
+    private async Task ApplyOutputAsync(FanOutput output)
+    {
+        if (client is null || board is null || board.Zones.FirstOrDefault(zone =>
+            IsFanHeader(zone) && zone.Name == output.Header) is not { } zone)
+            throw new IOException($"{output.Name} is disconnected or its header is unavailable.");
+
+        if (zone.LedCount != output.LedCount)
+        {
+            board = await client.ConfigureZoneAsync(board, zone, output.LedCount, lifetime.Token);
+            zone = board.Zones.Single(item => item.Name == output.Header);
+        }
+
+        RgbMode direct = board.Modes.FirstOrDefault(mode => mode.Name == "Direct" && mode.HasLedColors) ??
+            throw new IOException("The motherboard does not expose direct fan lighting.");
+        RgbColor firstFrame = OpenRgbClient.Unpack(output.Render(0)[0]);
+        board = await client.ApplyAsync(board, direct, zone, firstFrame, direct.Speed, direct.Brightness, lifetime.Token);
+    }
+
+    private async void RemoveClicked(object sender, RoutedEventArgs e)
+    {
+        if (OutputList.SelectedItem is not FanOutput output)
+            return;
+
+        await RunAsync(async () =>
+        {
+            await StopAnimationAsync();
+            try
+            {
+                SaveOutputs(outputs.Where(item => item.Header != output.Header).ToList());
+                UpdateLists();
+                Status.Text = $"Removed the mapping for {output.Name}.";
+            }
+            finally
+            {
+                StartAnimation();
+            }
+        });
+    }
+
+    private void StartAnimation()
+    {
+        if (client is null || board is null || lifetime.IsCancellationRequested)
+            return;
+
+        FanOutput[] effects = outputs.Where(output => output.HasColor && output.IsAnimated &&
+            board.Zones.Any(zone => zone.Name == output.Header && zone.LedCount == output.LedCount)).ToArray();
+        if (effects.Length == 0)
+            return;
+
+        animation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        OpenRgbClient connected = client;
+        RgbController target = board;
+        CancellationToken token = animation.Token;
+        animationFrames = Task.Run(() => connected.RunFanAnimationAsync(target, effects, token));
+        activeAnimation = ObserveAnimationAsync(animationFrames, token);
+    }
+
+    private async Task ObserveAnimationAsync(Task frames, CancellationToken token)
+    {
+        try
+        {
+            await frames;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException)
+        {
+            if (!lifetime.IsCancellationRequested)
+                Status.Text = ex is OperationCanceledException ? "The fan effect timed out. Apply it again to resume." : ex.Message;
+        }
+    }
+
+    private async Task StopAnimationAsync()
+    {
+        animation?.Cancel();
+        if (activeAnimation is not null)
+            await activeAnimation;
+        animation?.Dispose();
+        animation = null;
+        activeAnimation = null;
+        animationFrames = null;
+    }
+
+    private void SaveOutputs(List<FanOutput> next)
+    {
+        settings.SaveFanOutputs(next);
+        outputs = next;
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        if (busy || lifetime.IsCancellationRequested)
+            return;
+        busy = true;
+        UpdateControls();
+        try { await action(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or SocketException or OperationCanceledException or System.ComponentModel.Win32Exception)
+        {
+            if (!lifetime.IsCancellationRequested)
+                Status.Text = ex is OperationCanceledException ? "The lighting engine timed out." : ex.Message;
+        }
+        finally
+        {
+            busy = false;
+            UpdateControls();
+        }
+    }
+
+    internal Task CloseAsync(bool blackout)
+    {
+        lifetime.Cancel();
+        FanOutput[] mapped = outputs.ToArray();
+        if (!blackout || client is not { } connected || board is not { } target || mapped.Length == 0)
+            return Task.CompletedTask;
+
+        Task? frames = animationFrames;
+        return Task.Run(async () =>
+        {
+            using var deadline = new CancellationTokenSource(TimeSpan.FromMilliseconds(1400));
+            try
+            {
+                if (frames is not null)
+                {
+                    try { await frames.WaitAsync(deadline.Token); }
+                    catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException) { }
+                }
+                await connected.BlackoutFansAsync(target, mapped, deadline.Token);
+            }
+            catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException)
+            {
+                System.Diagnostics.Trace.TraceWarning($"Could not turn off fan lighting: {ex.Message}");
+            }
+        });
+    }
+}

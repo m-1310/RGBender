@@ -1,0 +1,28 @@
+name: Bug report
+description: Report a problem with RGBender
+body:
+  - type: input
+    id: version
+    attributes:
+      label: RGBender version
+      description: Find it in Settings under Installation and updates.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the tab, controls, and settings involved.
+    validations:
+      required: true
+  - type: textarea
+    id: results
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Windows and hardware
+      description: Include the Windows version, device models, fan header and LED count when relevant, and any other active RGB software. Omit private network addresses, MAC addresses, and personal file paths.

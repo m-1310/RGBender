@@ -1,0 +1,55 @@
+<UserControl x:Class="RGBender.SettingsPane" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Loaded="PaneLoaded">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="26,18,26,20">
+            <TextBlock Text="Settings" FontSize="27" FontWeight="SemiBold" Margin="0,0,0,16"/>
+            <Border Style="{DynamicResource Surface}" Margin="0,0,0,13">
+                <StackPanel>
+                    <TextBlock Text="Appearance and tray" Style="{DynamicResource PanelTitle}" Margin="0,0,0,9"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                        <TextBlock Text="Theme" Margin="0,0,10,0"/>
+                        <ComboBox x:Name="Theme" Width="120" AutomationProperties.Name="App theme" SelectionChanged="AppearanceChanged">
+                            <ComboBoxItem Content="Dark"/>
+                            <ComboBoxItem Content="Light"/>
+                        </ComboBox>
+                    </StackPanel>
+                    <CheckBox x:Name="KeepInTray" Foreground="{DynamicResource Text}" Content="Keep running in the system tray when closed or minimized" Click="AppearanceChanged"/>
+                    <CheckBox x:Name="FanBlackout" Foreground="{DynamicResource Text}" Content="Turn off fan lighting when signing out of Windows or shutting down" Margin="0,8,0,0" Click="AppearanceChanged"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{DynamicResource Surface}" Margin="0,0,0,13">
+                <StackPanel>
+                    <TextBlock Text="Windows startup" Style="{DynamicResource PanelTitle}" Margin="0,0,0,11"/>
+                    <CheckBox x:Name="StartAtSignIn" Foreground="{DynamicResource Text}" Content="Launch RGBender when I sign in" Click="StartupClicked"/>
+                    <TextBlock Style="{DynamicResource MutedText}" Text="With tray playback enabled, saved lighting resumes in the background when you sign in. Screen sync and custom animations run in RGBender." TextWrapping="Wrap" Margin="0,6,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{DynamicResource Surface}" Margin="0,0,0,13">
+                <StackPanel>
+                    <TextBlock Text="Lighting profiles" Style="{DynamicResource PanelTitle}"/>
+                    <TextBlock Style="{DynamicResource MutedText}" Text="Save the current WiZ and fan lighting together." TextWrapping="Wrap" Margin="0,5,0,10"/>
+                    <WrapPanel Margin="0,0,0,9">
+                        <Label Content="Profile name" Target="{Binding ElementName=ProfileName}" VerticalAlignment="Center" Foreground="{DynamicResource Text}" Padding="0" Margin="0,0,10,0"/>
+                        <TextBox x:Name="ProfileName" MaxLength="48" MinWidth="215" Margin="0,0,8,0" AutomationProperties.Name="Profile name"/>
+                        <Button x:Name="SaveProfile" Content="Save current lighting" Click="SaveProfileClicked"/>
+                    </WrapPanel>
+                    <WrapPanel>
+                        <ComboBox x:Name="SavedProfiles" DisplayMemberPath="Name" MinWidth="296" VerticalContentAlignment="Center" Margin="0,0,8,0" SelectionChanged="ProfileSelected" AutomationProperties.Name="Saved lighting profile"/>
+                        <Button x:Name="RestoreProfile" Content="Restore" IsEnabled="False" Click="RestoreProfileClicked" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,0"/>
+                        <Button x:Name="RemoveProfile" Content="Remove" IsEnabled="False" Click="RemoveProfileClicked"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="ProfileStatus" Style="{DynamicResource MutedText}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{DynamicResource Surface}">
+                <StackPanel>
+                    <TextBlock Text="Installation and updates" Style="{DynamicResource PanelTitle}"/>
+                    <TextBlock x:Name="VersionText" Style="{DynamicResource MutedText}" Margin="0,5,0,9"/>
+                    <Button Content="Open RGBender installer…" Click="InstallClicked" HorizontalAlignment="Left"/>
+                    <TextBlock Style="{DynamicResource MutedText}" Text="Choose a current or newer RGBender MSI. Updates keep your saved settings." TextWrapping="Wrap" Margin="0,7,0,0"/>
+                </StackPanel>
+            </Border>
+            <TextBlock x:Name="Status" Style="{DynamicResource MutedText}" TextWrapping="Wrap" Margin="1,10,0,0" AutomationProperties.LiveSetting="Polite"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

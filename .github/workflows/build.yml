@@ -20,6 +20,6 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: Restore dependencies
-        run: dotnet restore RGBender.csproj
+        run: dotnet restore RGBender.slnx
       - name: Build RGBender
-        run: dotnet build RGBender.csproj --configuration Release --no-restore --warnaserror
+        run: dotnet build RGBender.slnx --configuration Release --no-restore --warnaserror

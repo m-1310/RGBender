@@ -5,7 +5,7 @@
         Title="RGBender" Width="1060" Height="805" MinWidth="815" MinHeight="620"
         WindowStartupLocation="CenterScreen" Background="{DynamicResource Canvas}" Foreground="{DynamicResource Text}"
         FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True"
-        Icon="Assets/RGBender.ico" Closing="WindowClosing" StateChanged="WindowStateChanged">
+        Icon="/RGBender;component/Assets/RGBender.ico" Closing="WindowClosing" StateChanged="WindowStateChanged">
     <Window.Resources>
         <Style x:Key="FocusRing" TargetType="Control">
             <Setter Property="Template">
@@ -259,7 +259,7 @@
                     <Border DockPanel.Dock="Top" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Stroke}"
                             BorderThickness="0,0,0,1" Padding="26,0,26,0">
                         <DockPanel>
-                            <Image DockPanel.Dock="Left" Source="Assets/RGBender.png" Width="30" Height="30" Margin="0,0,7,0"/>
+                            <Image DockPanel.Dock="Left" Source="/RGBender;component/Assets/RGBender.png" Width="30" Height="30" Margin="0,0,7,0"/>
                             <TextBlock DockPanel.Dock="Left" Text="RGBender" Foreground="{DynamicResource Text}" FontSize="20" FontWeight="SemiBold" Margin="0,1,27,0"/>
                             <TabPanel IsItemsHost="True" Background="Transparent" Margin="0,6,0,0"/>
                         </DockPanel>

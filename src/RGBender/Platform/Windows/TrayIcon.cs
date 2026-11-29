@@ -12,7 +12,7 @@ internal sealed class TrayIcon : IDisposable
 
     public TrayIcon(MainWindow window)
     {
-        var asset = Application.GetResourceStream(new Uri("Assets/RGBender.ico", UriKind.Relative)) ??
+        var asset = Application.GetResourceStream(new Uri("/RGBender;component/Assets/RGBender.ico", UriKind.Relative)) ??
             throw new InvalidOperationException("The tray icon resource is missing.");
         using var stream = asset.Stream;
         using var source = new Icon(stream);

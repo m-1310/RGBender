@@ -8,7 +8,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot -Parent
-$projectFile = Join-Path $project 'RGBender.csproj'
+$appProject = Join-Path $project 'src\RGBender'
+$projectFile = Join-Path $appProject 'RGBender.csproj'
 $artifacts = Join-Path $project 'artifacts'
 $payload = Join-Path $artifacts 'win-x64'
 $extract = Join-Path $artifacts 'engine-extract'
@@ -142,7 +143,7 @@ try {
     $env:DOTNET_ROOT_X64 = Split-Path $DotnetPath -Parent
     $env:DOTNET_ROLL_FORWARD = 'Major'
     $installer = Join-Path $artifacts "RGBender-$Version-win-x64.msi"
-    & $WixPath build (Join-Path $PSScriptRoot 'RGBender.wxs') -arch x64 -d "ProductVersion=$Version" -b "payload=$payload" -b "branding=$(Join-Path $project 'Assets')" -o $installer
+    & $WixPath build (Join-Path $PSScriptRoot 'RGBender.wxs') -arch x64 -d "ProductVersion=$Version" -b "payload=$payload" -b "branding=$(Join-Path $appProject 'Assets')" -o $installer
     if ($LASTEXITCODE -ne 0) { throw 'Windows Installer packaging failed.' }
 }
 finally {

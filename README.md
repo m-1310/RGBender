@@ -1,4 +1,4 @@
-<img src="Assets/RGBender.png" alt="RGBender bulb logo" width="72" />
+<img src="src/RGBender/Assets/RGBender.png" alt="RGBender bulb logo" width="72" />
 
 # RGBender
 
@@ -22,6 +22,8 @@ In **WiZ lights**, enable local communication in the WiZ app, then discover your
 In **Settings**, enable Windows startup to restore lighting when you sign in. Animated effects and screen sync run while RGBender is active in the tray. Settings and profiles stay in `%AppData%\RGBender` when you update the app.
 
 ## Develop and contribute
+
+The Windows app lives in [src/RGBender](src/RGBender). Open `RGBender.slnx` from the repository root to work on the app.
 
 - [Build from source](BUILD.md)
 - [Contributing guide](CONTRIBUTING.md)

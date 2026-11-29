@@ -13,11 +13,12 @@ GitHub Actions builds the Windows project. Hardware checks run locally with the 
 
 ## Code map
 
-| Area | Files |
+| Area | Location |
 | --- | --- |
-| App lifecycle, appearance, and tray | `App.xaml.cs`, `Appearance.cs`, `TrayIcon.cs` |
-| WiZ and screen sync | `MainWindow.xaml.cs`, `WizClient.cs`, `DesktopColorSampler.cs` |
-| Fan effects and controller connection | `FanLightingPane.xaml.cs`, `LightingProfiles.cs`, `LightingEngine.cs`, `OpenRgbClient.cs` |
-| Settings and profiles | `SettingsStore.cs`, `MainWindow.Profiles.cs`, `SettingsPane.xaml.cs` |
-| Hardware sensors | `HardwareMonitor.cs`, `MonitorPane.xaml.cs` |
-| Installer | `packaging/Publish-RGBender.ps1`, `packaging/RGBender.wxs` |
+| WPF screens, dialogs, and theme | [Views](src/RGBender/Views) and [Controls](src/RGBender/Controls) |
+| WiZ commands and screen sampling | [WiZ](src/RGBender/Lighting/WiZ) and [ScreenSync](src/RGBender/Lighting/ScreenSync) |
+| Fan effects and controller connection | [Lighting](src/RGBender/Lighting) and [OpenRgb](src/RGBender/Lighting/OpenRgb) |
+| Active settings and saved profiles | [Settings](src/RGBender/Settings) and [MainWindow.Profiles.cs](src/RGBender/Views/MainWindow.Profiles.cs) |
+| Hardware sensor collection | [Monitoring](src/RGBender/Monitoring) |
+| Windows tray, startup, and update integration | [Platform/Windows](src/RGBender/Platform/Windows) |
+| Installer scripts and packaging assets | [packaging](packaging) |

@@ -258,7 +258,7 @@ public partial class MainWindow : Window
                 UpdateControls();
         }
 
-        if (pendingScreenSync && !closing && (AssignedLight(ScreenZone.Left)?.Reading is not null ||
+        if (pendingScreenSync && !busy && !closing && (AssignedLight(ScreenZone.Left)?.Reading is not null ||
             AssignedLight(ScreenZone.Right)?.Reading is not null))
         {
             pendingScreenSync = false;
@@ -276,7 +276,13 @@ public partial class MainWindow : Window
         var before = lights.Select(light => light.Settings).ToArray();
         var probes = await Task.WhenAll(lights.Select(async light =>
         {
-            WizReading? reading = await wiz.ProbeAsync(IPAddress.Parse(light.Settings.Address), cancellationToken);
+            WizReading? reading;
+            try { reading = await wiz.ProbeAsync(IPAddress.Parse(light.Settings.Address), cancellationToken); }
+            catch (SocketException ex)
+            {
+                System.Diagnostics.Trace.TraceInformation($"WiZ probe failed for {light.Name}: {ex.Message}");
+                reading = null;
+            }
             return (Light: light, Reading: reading?.Id == light.Settings.Id ? reading : null);
         }));
 
@@ -348,6 +354,8 @@ public partial class MainWindow : Window
 
     private void LightSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (LightCommandStatus is not null)
+            SetLightCommandStatus(null);
         LoadSelectedLight();
         UpdateControls();
     }
@@ -432,56 +440,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void PowerClicked(object sender, RoutedEventArgs e)
-    {
-        if (SelectedLight?.Reading is not { } state)
-            return;
-
-        bool turnOn = !state.IsOn;
-        await SendAsync(new { state = turnOn }, turnOn ? "switched on" : "switched off",
-            reading => reading with { IsOn = turnOn });
-    }
-
     private void PresetClicked(object sender, RoutedEventArgs e) => ColorInput.ColorHex = (string)((Button)sender).Tag;
-
-    private async void ApplyClicked(object sender, RoutedEventArgs e)
-    {
-        if (!RgbColor.TryParse(ColorInput.ColorHex, out RgbColor color))
-        {
-            SetStatus("Pick a color first.");
-            return;
-        }
-
-        int brightness = (int)Brightness.Value;
-        await SendAsync(WizClient.ColorCommand(color, brightness), "updated",
-            reading => reading with { IsOn = true, Color = color, Brightness = brightness, Scene = 0,
-                Temperature = null, CoolWhite = 0, WarmWhite = 0 });
-    }
-
-    private async void BrightnessClicked(object sender, RoutedEventArgs e)
-    {
-        int brightness = (int)Brightness.Value;
-        await SendAsync(new { dimming = brightness }, "brightness updated",
-            reading => reading with { Brightness = brightness });
-    }
-
-    private async Task SendAsync(object command, string outcome, Func<WizReading, WizReading> onSuccess)
-    {
-        if (SelectedLight is not { Reading: not null } light)
-            return;
-
-        await RunDeviceActionAsync(async () =>
-        {
-            WizReading before = await wiz.SetAsync(light.Settings, command, lifetime.Token);
-            WizReading nextReading = onSuccess(before);
-            light.Update(nextReading);
-            SavedLight next = light.Settings.WithAppearance(nextReading);
-            store.SaveLights(lights.Select(item => ReferenceEquals(item, light) ? next : item.Settings));
-            light.Configure(next);
-            pendingLights.Remove(next.Id);
-            SetStatus($"{light.Name} {outcome}.");
-        });
-    }
 
     private async Task RunDeviceActionAsync(Func<Task> action)
     {
@@ -498,7 +457,12 @@ public partial class MainWindow : Window
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
         {
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or SocketException or NetworkInformationException)
+        catch (Exception ex) when (ex is SocketException or NetworkInformationException)
+        {
+            SetStatus("Could not reach your WiZ lights. Check your local network and try again.");
+            System.Diagnostics.Trace.TraceInformation(ex.ToString());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             SetStatus(ex.Message);
         }
@@ -781,15 +745,24 @@ public partial class MainWindow : Window
         bool editing = !busy && lightingTask is null && !closing;
         bool hasSelection = SelectedLight is not null;
         DiscoverButton.IsEnabled = AddButton.IsEnabled = LightList.IsEnabled = editing;
-        LightDetails.IsEnabled = editing;
+        LightDetails.IsEnabled = editing || lightCommandCancellation is not null;
+        LightIdentityPanel.IsEnabled = editing;
         LightDetails.Visibility = hasSelection ? Visibility.Visible : Visibility.Collapsed;
         EmptyDetails.Visibility = hasSelection ? Visibility.Collapsed : Visibility.Visible;
         EmptyLights.Visibility = lights.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        LightCommandPanel.IsEnabled = PowerButton.IsEnabled = SelectedLight?.Reading is not null;
+        LightCommandPanel.IsEnabled = editing && SelectedLight?.Reading is not null;
+        PowerButton.IsEnabled = editing && hasSelection;
+        CancelLightCommand.Visibility = lightCommandCancellation is null ? Visibility.Collapsed : Visibility.Visible;
+        CancelLightCommand.IsEnabled = lightCommandCancellation?.IsCancellationRequested == false;
         LightHeading.Text = SelectedLight?.Name ?? "";
         LightHeading.ToolTip = SelectedLight?.Name;
         LightAddress.Text = SelectedLight is { } light ? $"{light.Settings.Address} · {light.Connection}" : "";
-        PowerButton.Content = SelectedLight?.Reading?.IsOn == true ? "Turn _off" : "Turn _on";
+        PowerButton.Content = SelectedLight?.Reading switch
+        {
+            { IsOn: true } => "Turn _off",
+            { IsOn: false } => "Turn _on",
+            _ => "_Retry connection"
+        };
 
         LightEntry? left = AssignedLight(ScreenZone.Left);
         LightEntry? right = AssignedLight(ScreenZone.Right);

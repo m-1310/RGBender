@@ -349,11 +349,17 @@
                                 <StackPanel Margin="0,0,10,0">
                                     <TextBlock x:Name="LightHeading" Style="{StaticResource PanelTitle}" TextTrimming="CharacterEllipsis"/>
                                     <TextBlock x:Name="LightAddress" Style="{StaticResource MutedText}" Margin="0,1,0,0"/>
+                                    <TextBlock x:Name="LightCommandStatus" Style="{StaticResource MutedText}" Visibility="Collapsed"
+                                               Margin="0,4,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                                 </StackPanel>
-                                <Button x:Name="PowerButton" Grid.Column="1" Content="Turn on" Click="PowerClicked" MinWidth="96" VerticalAlignment="Center"/>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                                    <Button x:Name="PowerButton" Content="Turn on" Click="PowerClicked" MinWidth="96"/>
+                                    <Button x:Name="CancelLightCommand" Content="Cancel" Click="CancelLightCommandClicked"
+                                            Visibility="Collapsed" Margin="6,0,0,0"/>
+                                </StackPanel>
                             </Grid>
 
-                            <Grid>
+                            <Grid x:Name="LightIdentityPanel">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="13"/>

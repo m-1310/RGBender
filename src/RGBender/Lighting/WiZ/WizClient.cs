@@ -6,6 +6,11 @@ using System.Text.Json;
 
 namespace RGBender;
 
+internal sealed class WizCommandException(string message, WizReading? reading = null) : IOException(message)
+{
+    public WizReading? Reading { get; } = reading;
+}
+
 internal sealed class WizClient
 {
     private const int Port = 38899;
@@ -67,20 +72,62 @@ internal sealed class WizClient
         if (await ProbeAsync(address, cancellationToken) is not { } before || before.Id != light.Id)
             throw new IOException("That light is offline or has a new IP address.");
 
-        UdpReceiveResult? reply = await RequestAsync(address, Encode("setPilot", parameters),
-            "setPilot", cancellationToken, quick ? 1 : 2);
-        if (reply is null)
-            throw new IOException("The light did not acknowledge the command.");
-
-        JsonElement root = ReadObject(reply.Value.Buffer)!.Value;
-        if (!root.TryGetProperty("result", out JsonElement result) ||
-            result.ValueKind != JsonValueKind.Object ||
-            !result.TryGetProperty("success", out JsonElement success) || success.ValueKind != JsonValueKind.True)
+        CommandReply reply = await SendCommandAsync(address, parameters, cancellationToken, quick ? 1 : 2);
+        return reply switch
         {
-            throw new IOException("The light rejected the command.");
+            CommandReply.Accepted => before,
+            CommandReply.Missing => throw new IOException("The light did not acknowledge the command."),
+            _ => throw new IOException("The light rejected the command.")
+        };
+    }
+
+    public async Task<WizReading> FindLightAsync(SavedLight light, CancellationToken token)
+    {
+        if (await ProbeAsync(IPAddress.Parse(light.Address), token) is { } current && current.Id == light.Id)
+            return current;
+
+        return (await DiscoverAsync(token)).FirstOrDefault(reading => reading.Id == light.Id) ??
+            throw new WizCommandException("Bulb offline. Check its power and WiZ local communication, then retry.");
+    }
+
+    public async Task<WizReading> SetAndConfirmAsync(SavedLight light, object parameters,
+        Func<WizReading, bool> matches, CancellationToken token)
+    {
+        WizReading before = await FindLightAsync(light, token);
+        if (await SendCommandAsync(before.Address, parameters, token) == CommandReply.Rejected)
+            throw new WizCommandException("The bulb rejected the change.", before);
+
+        WizReading? last = null;
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            if (await ProbeAsync(before.Address, token) is { } current && current.Id == light.Id)
+            {
+                if (matches(current))
+                    return current;
+                last = current;
+            }
+            if (attempt == 0)
+                await Task.Delay(150, token);
         }
 
-        return before;
+        throw last is null
+            ? new WizCommandException("The bulb stopped replying before its state could be confirmed.")
+            : new WizCommandException("The bulb replied, but did not report the requested change.", last);
+    }
+
+    private enum CommandReply { Missing, Accepted, Rejected }
+
+    private static async Task<CommandReply> SendCommandAsync(IPAddress address, object parameters,
+        CancellationToken token, int attempts = 2)
+    {
+        UdpReceiveResult? reply = await RequestAsync(address, Encode("setPilot", parameters), "setPilot", token, attempts);
+        if (reply is null)
+            return CommandReply.Missing;
+
+        return ReadObject(reply.Value.Buffer) is { } response &&
+            response.TryGetProperty("result", out JsonElement result) && result.ValueKind == JsonValueKind.Object &&
+            result.TryGetProperty("success", out JsonElement success) && success.ValueKind == JsonValueKind.True
+                ? CommandReply.Accepted : CommandReply.Rejected;
     }
 
     public async Task RestoreAppearanceAsync(SavedLight light, WizReading current, WizReading desired, CancellationToken token)

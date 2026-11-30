@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.9
+
+- Show progress and allow cancellation during WiZ commands.
+- Confirm power, color, and brightness with the bulb before saving changes. Report offline and unconfirmed commands and let users reconnect.
+
 ## 0.2.8
 
 - Removed the Razer lighting tab and disabled Razer detection and playback. Existing Razer settings remain available for compatibility.

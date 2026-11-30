@@ -54,7 +54,11 @@ public partial class App : Application
             return;
         store.SavePreferences(next);
         if (next.Theme != Preferences.Theme)
+        {
             Appearance.Apply(Resources, next.Theme);
+            if (MainWindow is { } window)
+                WindowFrame.Apply(window, next.Theme);
+        }
         Preferences = next;
     }
 

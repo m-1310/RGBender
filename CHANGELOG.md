@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.11
+
+- Center the RGBender wordmark and style the title bar to match the active theme.
+- Refine navigation, action buttons, and settings controls in both themes.
+
 ## 0.2.10
 
 - Hide the saved-profile dropdown and actions when no lighting profiles exist.

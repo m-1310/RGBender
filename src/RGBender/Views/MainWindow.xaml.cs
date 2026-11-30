@@ -60,6 +60,12 @@ public partial class MainWindow : Window
         UpdateControls();
     }
 
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        WindowFrame.Apply(this, CurrentApp.Preferences.Theme);
+    }
+
     private LightEntry? SelectedLight => LightList.SelectedItem as LightEntry;
 
     internal async Task InitializeAsync()

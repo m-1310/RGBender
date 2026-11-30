@@ -14,6 +14,7 @@ internal static class Appearance
     {
         bool light = theme == AppTheme.Light;
         Set("Canvas", "#101018", "#F0EFF6");
+        Set("Chrome", "#15151F", "#FAF8FD");
         Set("Text", "#F8F5FF", "#201A31");
         Set("Panel", "#191925", "#FFFFFF");
         Set("Field", "#12121D", "#F7F5FB");
@@ -23,6 +24,9 @@ internal static class Appearance
         Set("AccentText", "#1A1028", "#FFFFFF");
         Set("AccentOutline", "#D7C8FF", "#6841BD");
         Set("Control", "#262538", "#EDE8F8");
+        Set("ControlStroke", "#454258", "#CCC1E2");
+        Set("ControlHoverOverlay", "#14FFFFFF", "#126841BD");
+        Set("ControlPressOverlay", "#33000000", "#226841BD");
         Set("Hover", "#302B41", "#E3DAF6");
         Set("Selection", "#43365F", "#E4D8FC");
         Set("SelectedStroke", "#8268AA", "#8467BE");

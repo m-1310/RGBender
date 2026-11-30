@@ -1,0 +1,33 @@
+{
+  "Version": "0.2.12",
+  "Scenario": "hardware-monitor",
+  "LogicalProcessors": 12,
+  "Samples": 20,
+  "FirstWindowSeconds": null,
+  "Statistics": {
+    "EngineCpu": {
+      "Mean": 0.09,
+      "Peak": 0.129
+    },
+    "EngineWorkingMiB": {
+      "Mean": 28.659,
+      "Peak": 28.71
+    },
+    "AppPrivateMiB": {
+      "Mean": 119.689,
+      "Peak": 120.75
+    },
+    "EnginePrivateMiB": {
+      "Mean": 8.544,
+      "Peak": 8.63
+    },
+    "AppWorkingMiB": {
+      "Mean": 200.724,
+      "Peak": 201.77
+    },
+    "AppCpu": {
+      "Mean": 0.68,
+      "Peak": 4.244
+    }
+  }
+}

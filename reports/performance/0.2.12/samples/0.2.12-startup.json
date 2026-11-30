@@ -1,0 +1,33 @@
+{
+  "Version": "0.2.12",
+  "Scenario": "startup",
+  "LogicalProcessors": 12,
+  "Samples": 46,
+  "FirstWindowSeconds": 1.288,
+  "Statistics": {
+    "AppWorkingMiB": {
+      "Mean": 129.472,
+      "Peak": 140.98
+    },
+    "EngineWorkingMiB": {
+      "Mean": 25.602,
+      "Peak": 29.01
+    },
+    "AppPrivateMiB": {
+      "Mean": 72.088,
+      "Peak": 79.66
+    },
+    "EnginePrivateMiB": {
+      "Mean": 7.852,
+      "Peak": 8.93
+    },
+    "AppCpu": {
+      "Mean": 1.127,
+      "Peak": 9.368
+    },
+    "EngineCpu": {
+      "Mean": 0.118,
+      "Peak": 2.448
+    }
+  }
+}

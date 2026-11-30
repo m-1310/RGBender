@@ -28,6 +28,7 @@ The Windows app lives in [src/RGBender](src/RGBender). Open `RGBender.slnx` from
 - [Build from source](BUILD.md)
 - [Contributing guide](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)
+- [Performance reports and benchmarks](reports/performance/README.md)
 - [Project license](LICENSE) and [third-party notices](packaging/ThirdPartyNotices.txt)
 
 RGBender source and documentation use the MIT License. OpenRGB and LibreHardwareMonitor retain their upstream licenses.

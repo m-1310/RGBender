@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.10
+
+- Hide the saved-profile dropdown and actions when no lighting profiles exist.
+
 ## 0.2.9
 
 - Show progress and allow cancellation during WiZ commands.

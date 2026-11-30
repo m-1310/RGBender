@@ -1,6 +1,7 @@
 <UserControl x:Class="RGBender.MonitorPane"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Loaded="PaneLoaded" Unloaded="PaneUnloaded">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Loaded="PaneLoaded" Unloaded="PaneUnloaded"
+    IsVisibleChanged="PaneVisibilityChanged">
     <UserControl.Resources>
         <Style x:Key="SensorExpander" TargetType="Expander">
             <Setter Property="Foreground" Value="{DynamicResource Text}"/>

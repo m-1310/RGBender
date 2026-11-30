@@ -1,8 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Interop;
 using System.Windows.Media;
-using Forms = System.Windows.Forms;
 
 namespace RGBender;
 
@@ -30,14 +28,12 @@ public sealed class ColorPickerButton : Button
     protected override void OnClick()
     {
         base.OnClick();
-        using var picker = new Forms.ColorDialog { FullOpen = true, AnyColor = true };
-        if (RgbColor.TryParse(ColorHex, out RgbColor selected))
-            picker.Color = System.Drawing.Color.FromArgb(selected.Red, selected.Green, selected.Blue);
+        if (!RgbColor.TryParse(ColorHex, out RgbColor selected))
+            RgbColor.TryParse((string)ColorHexProperty.DefaultMetadata.DefaultValue, out selected);
 
-        Window? window = Window.GetWindow(this);
-        var owner = new NativeOwner(window is null ? IntPtr.Zero : new WindowInteropHelper(window).Handle);
-        if (picker.ShowDialog(owner) == Forms.DialogResult.OK)
-            ColorHex = new RgbColor(picker.Color.R, picker.Color.G, picker.Color.B).Hex;
+        var picker = new ColorPickerDialog(selected, Window.GetWindow(this));
+        if (picker.ShowDialog() == true)
+            SetCurrentValue(ColorHexProperty, picker.SelectedColor.Hex);
     }
 
     private void UpdateSwatch()
@@ -45,6 +41,4 @@ public sealed class ColorPickerButton : Button
         if (RgbColor.TryParse(ColorHex, out RgbColor color))
             swatch.Background = new SolidColorBrush(Color.FromRgb(color.Red, color.Green, color.Blue));
     }
-
-    private sealed record NativeOwner(IntPtr Handle) : Forms.IWin32Window;
 }

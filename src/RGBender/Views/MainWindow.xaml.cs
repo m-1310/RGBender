@@ -178,6 +178,7 @@ public partial class MainWindow : Window
             visibleState = WindowState;
         else if (initialized && !closing && CurrentApp.Preferences.KeepInTray)
             HideToTray();
+        HardwareMonitor?.UpdateSampling();
     }
 
     internal void UpdateTray()

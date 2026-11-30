@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.12
+
+- Replace the Windows color dialog with a theme-matched RGBender picker for WiZ and fan lighting.
+- Pause Hardware Monitor polling while its tab is hidden or the app is minimized. Resume readings automatically when visible.
+
 ## 0.2.11
 
 - Center the RGBender wordmark and style the title bar to match the active theme.

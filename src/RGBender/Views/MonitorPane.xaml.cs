@@ -29,16 +29,26 @@ public partial class MonitorPane : UserControl
         timer.Tick += async (_, _) => await RefreshAsync();
     }
 
-    private async void PaneLoaded(object sender, RoutedEventArgs e)
-    {
-        if (!closed)
-        {
-            timer.Start();
-            await RefreshAsync();
-        }
-    }
+    private void PaneLoaded(object sender, RoutedEventArgs e) => UpdateSampling();
 
     private void PaneUnloaded(object sender, RoutedEventArgs e) => timer.Stop();
+
+    private void PaneVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e) => UpdateSampling();
+
+    internal void UpdateSampling()
+    {
+        if (closed || !IsLoaded || !IsVisible || Window.GetWindow(this)?.WindowState == WindowState.Minimized)
+        {
+            timer.Stop();
+            return;
+        }
+
+        if (timer.IsEnabled)
+            return;
+
+        timer.Start();
+        _ = RefreshAsync();
+    }
 
     private void FilterChanged(object sender, TextChangedEventArgs e)
     {
@@ -57,7 +67,7 @@ public partial class MonitorPane : UserControl
 
     private async Task RefreshAsync()
     {
-        if (reading || closed)
+        if (reading || closed || !timer.IsEnabled)
             return;
 
         reading = true;
@@ -144,6 +154,9 @@ public partial class MonitorPane : UserControl
 
         public void Record(float value)
         {
+            if (current == value)
+                return;
+
             current = value;
             min = Math.Min(min, value);
             max = Math.Max(max, value);

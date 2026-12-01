@@ -11,3 +11,6 @@ Qt licensing and source: https://www.qt.io/licensing/open-source-lgpl-obligation
 RGBender uses LibreHardwareMonitorLib 0.9.6 for read-only telemetry under MPL 2.0.
 Source and additional upstream notices: https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/tree/v0.9.6
 The software accesses only readings exposed by the device, driver, or operating system.
+
+RGBender uses NAudio.Core and NAudio.Wasapi 2.2.1 for Windows playback loopback under the MIT License.
+Source and license: https://github.com/naudio/NAudio/tree/v2.2.1

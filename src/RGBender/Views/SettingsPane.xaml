@@ -17,7 +17,7 @@
                         </ComboBox>
                     </StackPanel>
                     <CheckBox x:Name="KeepInTray" Foreground="{DynamicResource Text}" Content="Keep running in the system tray when closed or minimized" Click="AppearanceChanged"/>
-                    <CheckBox x:Name="FanBlackout" Foreground="{DynamicResource Text}" Content="Turn off fan lighting when signing out of Windows or shutting down" Margin="0,8,0,0" Click="AppearanceChanged"/>
+                    <CheckBox x:Name="FanBlackout" Foreground="{DynamicResource Text}" Content="Turn off WiZ and fan lighting at Windows sign-out or shutdown" Margin="0,8,0,0" Click="AppearanceChanged"/>
                 </StackPanel>
             </Border>
             <Border Style="{DynamicResource Surface}" Margin="0,0,0,13">

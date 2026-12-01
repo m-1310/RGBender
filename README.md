@@ -7,6 +7,7 @@ RGBender is a Windows x64 desktop app for WiZ lighting, Gigabyte fan LEDs, and l
 ## Features
 
 - **WiZ lights** discovers compatible bulbs on the local network. Set power, color, and brightness for each bulb, assign left and right positions, or sync bulb colors to the primary display.
+- **Music and screen sync** drives WiZ bulbs and mapped fans together at 100% brightness. Music Sync follows playback on the default Windows audio output. Screen Sync follows the primary display. Blackout switches both off and restores their previous state on demand.
 - **Fan lighting** controls LEDs on mapped Gigabyte RGB and ARGB headers. Effects include Static, Breathing, Pulse, Spectrum, Wave, Color Fade, Chase, and Off. The speed slider shows the duration of a full cycle. Fan speed is managed separately by the motherboard.
 - **Lighting profiles** save WiZ and fan lighting together. RGBender restores active settings at launch and can continue playback in the system tray.
 - **Hardware monitor** groups live CPU, GPU, memory, storage, and network readings. Available sensors vary by hardware and drivers.
@@ -19,7 +20,9 @@ Open the Windows x64 MSI from [Releases](../../releases) when an installer is av
 
 In **WiZ lights**, enable local communication in the WiZ app, then discover your bulbs or add them by private IPv4 address. In **Fan lighting**, map the header that is physically connected to your fan LEDs and enter the actual LED count for an addressable header. Use **Apply and save** to remember the effect on that output.
 
-In **Settings**, enable Windows startup to restore lighting when you sign in. Animated effects and screen sync run while RGBender is active in the tray. Settings and profiles stay in `%AppData%\RGBender` when you update the app.
+In **Lighting sync** on the **WiZ lights** tab, choose **Music sync**, **Screen sync**, or **Blackout**. Music and screen sync share the same lights, so choosing one replaces the other. **Restore lighting** ends a blackout. The fan tab has a shortcut to these controls.
+
+In **Settings**, enable Windows startup to restore lighting when you sign in, or turn off WiZ and fan lighting at Windows sign-out or shutdown. Animated effects and sync run while RGBender is active in the tray. Settings and profiles stay in `%AppData%\RGBender` when you update the app.
 
 ## Develop and contribute
 

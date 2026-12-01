@@ -9,7 +9,7 @@
     <ApplicationIcon>Assets\RGBender.ico</ApplicationIcon>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.2.12</Version>
+    <Version>0.2.13</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
@@ -17,5 +17,6 @@
     <Using Remove="System.Drawing" />
     <Resource Include="Assets\RGBender.ico;Assets\RGBender.png" />
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
   </ItemGroup>
 </Project>

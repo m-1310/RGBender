@@ -113,8 +113,8 @@ internal sealed record FanOutput(string Header, string Name, uint LedCount, stri
 
         return Enumerable.Range(0, count).Select(led =>
         {
-            double wave = 1 - 0.83 * EffectColors.Fade(led / (double)count - cycles, Smoothness);
-            return PackScaled(color, wave * level);
+            double wave = EffectColors.Fade(phase - led / (double)count, Smoothness);
+            return PackScaled(EffectColors.Blend(second, color, wave), level * (0.4 + 0.6 * wave));
         }).ToArray();
     }
 

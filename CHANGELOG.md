@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.13
+
+- Add Music Sync for WiZ bulbs and mapped fan LEDs using Windows playback audio.
+- Run Screen Sync on assigned WiZ bulbs and mapped fans. Both sync modes automatically use 100% brightness.
+- Add a shared Blackout control with restoration. Extend the Windows sign-out and shutdown setting to WiZ.
+- Confirm full per-LED fan frames, including a two-color Wave.
+
 ## 0.2.12
 
 - Replace the Windows color dialog with a theme-matched RGBender picker for WiZ and fan lighting.

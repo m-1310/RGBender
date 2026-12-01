@@ -4,7 +4,10 @@
         <Grid Margin="26,18,26,20">
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <DockPanel Margin="0,0,0,16">
-                <Button x:Name="RefreshButton" DockPanel.Dock="Right" Content="_Refresh headers" Click="RefreshClicked" VerticalAlignment="Center"/>
+                <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <Button Content="Music and screen sync" Click="SharedLightingClicked" Margin="0,0,7,0"/>
+                    <Button x:Name="RefreshButton" Content="_Refresh headers" Click="RefreshClicked"/>
+                </WrapPanel>
                 <StackPanel><TextBlock Text="Fan lighting" FontSize="27" FontWeight="SemiBold"/>
                     <TextBlock Text="Colors for your mapped fan LEDs" Style="{DynamicResource MutedText}" Margin="0,3,0,0"/></StackPanel>
             </DockPanel>

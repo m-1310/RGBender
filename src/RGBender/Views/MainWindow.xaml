@@ -200,7 +200,7 @@
                 </Border>
             </Grid>
 
-            <Border Grid.Row="2" Style="{StaticResource Surface}">
+            <Border Grid.Row="2" x:Name="SharedLightingPanel" Style="{StaticResource Surface}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -213,8 +213,8 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <DockPanel Grid.ColumnSpan="3" Margin="0,0,0,11">
-                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource MutedText}" Text="Primary display"/>
-                        <TextBlock Style="{StaticResource PanelTitle}" Text="Screen sync"/>
+                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource MutedText}" Text="100% brightness during sync"/>
+                        <TextBlock Style="{StaticResource PanelTitle}" Text="Lighting sync"/>
                     </DockPanel>
                     <Grid Grid.Row="1">
                         <Grid.ColumnDefinitions>
@@ -241,31 +241,32 @@
                             </DockPanel>
                         </Border>
                     </Grid>
-                    <WrapPanel Grid.Row="2" Margin="0,10,0,0">
-                        <Button x:Name="SyncButton" Content="Start s_ync" Click="SyncClicked" Style="{StaticResource PrimaryButton}" MinWidth="105" Margin="0,0,7,0"/>
+                    <WrapPanel Grid.Row="2" Grid.ColumnSpan="3" Margin="0,10,0,0">
+                        <Button x:Name="MusicButton" Content="_Music sync" Click="MusicClicked" Style="{StaticResource PrimaryButton}"
+                                Margin="0,0,7,0" ToolTip="Follow music playing on this PC with WiZ bulbs and mapped fans."/>
+                        <Button x:Name="SyncButton" Content="Screen s_ync" Click="SyncClicked" Margin="0,0,7,0"
+                                ToolTip="Follow the primary display with assigned WiZ bulbs and mapped fans."/>
+                        <Button x:Name="BlackoutButton" Content="_Blackout" Click="BlackoutClicked" Margin="0,0,7,0"
+                                ToolTip="Turn off WiZ bulbs and mapped fan lighting. Click Restore lighting to bring it back."/>
                         <Button x:Name="TestButton" Content="_Test sides" Click="TestClicked" MinWidth="82" Margin="0,0,7,0"
                                 ToolTip="Preview amber on the left and blue on the right."/>
                         <Button x:Name="SwapButton" Content="S_wap sides" Click="SwapClicked" MinWidth="85"
                                 ToolTip="Exchange the left and right assignments."/>
                     </WrapPanel>
-                    <Grid Grid.Row="1" Grid.RowSpan="2" Grid.Column="2" VerticalAlignment="Center">
+                    <Grid Grid.Row="1" Grid.Column="2" VerticalAlignment="Center">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="110"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="30"/>
-                            <RowDefinition Height="30"/>
-                            <RowDefinition Height="30"/>
+                            <RowDefinition Height="28"/>
+                            <RowDefinition Height="28"/>
                         </Grid.RowDefinitions>
-                        <TextBlock Style="{StaticResource MutedText}" Text="{Binding ElementName=SyncBrightness, Path=Value, StringFormat=Brightness {0:0}%}"/>
-                        <Slider x:Name="SyncBrightness" Grid.Column="1" Minimum="10" Maximum="100" Value="45"
-                                TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="Sync brightness"/>
-                        <TextBlock Grid.Row="1" Style="{StaticResource MutedText}" Text="{Binding ElementName=Smoothing, Path=Value, StringFormat=Smoothing {0:0}%}"/>
-                        <Slider x:Name="Smoothing" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="90" Value="55"
-                                TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="Sync smoothing"/>
-                        <TextBlock Grid.Row="2" Style="{StaticResource MutedText}" Text="{Binding ElementName=EdgeWidth, Path=Value, StringFormat=Edge width {0:0}%}"/>
-                        <Slider x:Name="EdgeWidth" Grid.Row="2" Grid.Column="1" Minimum="5" Maximum="30" Value="12"
+                        <TextBlock Style="{StaticResource MutedText}" Text="{Binding ElementName=Smoothing, Path=Value, StringFormat=Smoothing {0:0}%}"/>
+                        <Slider x:Name="Smoothing" Grid.Column="1" Minimum="0" Maximum="90" Value="55"
+                                TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="Screen sync smoothing"/>
+                        <TextBlock Grid.Row="1" Style="{StaticResource MutedText}" Text="{Binding ElementName=EdgeWidth, Path=Value, StringFormat=Edge width {0:0}%}"/>
+                        <Slider x:Name="EdgeWidth" Grid.Row="1" Grid.Column="1" Minimum="5" Maximum="30" Value="12"
                                 TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="Screen edge sample width"/>
                     </Grid>
                 </Grid>

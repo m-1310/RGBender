@@ -7,7 +7,7 @@ namespace RGBender;
 
 public partial class MainWindow
 {
-    internal bool CanChangeProfiles => initialized && !closing && !busy && !PcLighting.IsUpdating;
+    internal bool CanChangeProfiles => initialized && !closing && !busy && (!PcLighting.IsUpdating || lightingTask is not null);
 
     internal LightingPreset CaptureLightingProfile(string name)
     {
@@ -85,7 +85,6 @@ public partial class MainWindow
         LightList.SelectedItem = lights.FirstOrDefault(light => light.Settings.Id == selectedId) ?? lights.FirstOrDefault();
 
         savedSync = state.Sync;
-        SyncBrightness.Value = savedSync.Brightness;
         Smoothing.Value = savedSync.Smoothing;
         EdgeWidth.Value = savedSync.EdgeWidth;
         pendingScreenSync = state.ScreenSync;

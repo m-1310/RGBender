@@ -19,6 +19,8 @@ public partial class FanLightingPane : UserControl
     private CancellationTokenSource? animation;
     private Task? activeAnimation;
     private Task? animationFrames;
+    private Task? sharedFrames;
+    private bool sharedControl;
 
     public FanLightingPane()
     {
@@ -28,7 +30,11 @@ public partial class FanLightingPane : UserControl
         UpdateControls();
     }
 
-    internal bool IsUpdating => busy;
+    internal bool IsUpdating => busy || sharedControl;
+    internal bool HasMappedOutputs => outputs.Count > 0;
+
+    private void SharedLightingClicked(object sender, RoutedEventArgs e) =>
+        (Window.GetWindow(this) as MainWindow)?.ShowSharedLighting();
 
     internal async Task<bool> RestoreAsync(IReadOnlyList<FanOutput> desired)
     {
@@ -135,7 +141,7 @@ public partial class FanLightingPane : UserControl
 
     private void UpdateControls()
     {
-        bool ready = !busy && !lifetime.IsCancellationRequested;
+        bool ready = !IsUpdating && !lifetime.IsCancellationRequested;
         RefreshButton.IsEnabled = OutputList.IsEnabled = MappingPanel.IsEnabled = ready;
         AddButton.IsEnabled = ready && HeaderList.SelectedItem is RgbZone && board is not null;
         Editor.IsEnabled = ready && OutputList.SelectedItem is FanOutput;
@@ -167,7 +173,7 @@ public partial class FanLightingPane : UserControl
 
         FanEffect effect = SelectedEffect;
         ColorOptions.IsEnabled = effect is not (FanEffect.Off or FanEffect.Spectrum);
-        AlternateColor.Visibility = effect is FanEffect.ColorFade or FanEffect.Chase ? Visibility.Visible : Visibility.Collapsed;
+        AlternateColor.Visibility = effect is FanEffect.ColorFade or FanEffect.Chase or FanEffect.Wave ? Visibility.Visible : Visibility.Collapsed;
         Brightness.IsEnabled = effect != FanEffect.Off;
         SpeedOptions.IsEnabled = effect is not (FanEffect.Off or FanEffect.Static);
     }
@@ -246,20 +252,18 @@ public partial class FanLightingPane : UserControl
 
     private async Task ApplyOutputAsync(FanOutput output)
     {
+        await EnsureOutputAsync(output, lifetime.Token);
+        board = await client!.ApplyFanFramesAsync(board!, [output], profile => profile.Render(0), lifetime.Token);
+    }
+
+    private async Task EnsureOutputAsync(FanOutput output, CancellationToken token)
+    {
         if (client is null || board is null || board.Zones.FirstOrDefault(zone =>
             IsFanHeader(zone) && zone.Name == output.Header) is not { } zone)
             throw new IOException($"{output.Name} is disconnected or its header is unavailable.");
 
         if (zone.LedCount != output.LedCount)
-        {
-            board = await client.ConfigureZoneAsync(board, zone, output.LedCount, lifetime.Token);
-            zone = board.Zones.Single(item => item.Name == output.Header);
-        }
-
-        RgbMode direct = board.Modes.FirstOrDefault(mode => mode.Name == "Direct" && mode.HasLedColors) ??
-            throw new IOException("The motherboard does not expose direct fan lighting.");
-        RgbColor firstFrame = OpenRgbClient.Unpack(output.Render(0)[0]);
-        board = await client.ApplyAsync(board, direct, zone, firstFrame, direct.Speed, direct.Brightness, lifetime.Token);
+            board = await client.ConfigureZoneAsync(board, zone, output.LedCount, token);
     }
 
     private async void RemoveClicked(object sender, RoutedEventArgs e)
@@ -297,7 +301,8 @@ public partial class FanLightingPane : UserControl
         OpenRgbClient connected = client;
         RgbController target = board;
         CancellationToken token = animation.Token;
-        animationFrames = Task.Run(() => connected.RunFanAnimationAsync(target, effects, token));
+        animationFrames = Task.Run(() => connected.RunFanAnimationAsync(target, effects,
+            (output, seconds) => output.Render(seconds), null, token));
         activeAnimation = ObserveAnimationAsync(animationFrames, token);
     }
 
@@ -334,7 +339,7 @@ public partial class FanLightingPane : UserControl
 
     private async Task RunAsync(Func<Task> action)
     {
-        if (busy || lifetime.IsCancellationRequested)
+        if (IsUpdating || lifetime.IsCancellationRequested)
             return;
         busy = true;
         UpdateControls();
@@ -351,6 +356,76 @@ public partial class FanLightingPane : UserControl
         }
     }
 
+    internal async Task RunSharedAsync(Func<LightingSyncFrame> readFrame, bool blackout,
+        TaskCompletionSource ready, CancellationToken token)
+    {
+        if (IsUpdating)
+            throw new IOException("Wait for the current fan lighting change to finish.");
+
+        sharedControl = true;
+        UpdateControls();
+        using var session = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, token);
+        CancellationToken request = session.Token;
+        FanOutput[] mapped = outputs.ToArray();
+        var previous = new Dictionary<string, uint[]>(StringComparer.Ordinal);
+        try
+        {
+            await StopAnimationAsync();
+            request.ThrowIfCancellationRequested();
+            await ReadHeadersAsync();
+            foreach (FanOutput output in mapped)
+                await EnsureOutputAsync(output, request);
+
+            RgbController target = board ?? throw new IOException("No supported fan controller was found.");
+            OpenRgbClient connected = client!;
+            foreach (FanOutput output in mapped)
+            {
+                RgbZone zone = target.Zones.Single(item => item.Name == output.Header);
+                int offset = OpenRgbClient.LedOffset(target, zone.Index);
+                if (target.LedColors.Length - offset < zone.LedCount)
+                    throw new IOException($"{output.Name} did not report all of its LED colors.");
+                previous.Add(output.Header, target.LedColors.AsSpan(offset, checked((int)zone.LedCount)).ToArray());
+            }
+
+            Status.Text = blackout ? "Turning off mapped fan lighting…" : "Starting shared fan lighting…";
+            if (blackout)
+            {
+                sharedFrames = Task.Run(() => connected.BlackoutFansAsync(target, mapped, request));
+                await sharedFrames;
+                Status.Text = "Fan lighting is blacked out.";
+                ready.TrySetResult();
+                await Task.Delay(Timeout.Infinite, request);
+            }
+            else
+            {
+                sharedFrames = Task.Run(() => connected.RunFanAnimationAsync(target, mapped,
+                    (output, _) => readFrame().Render(output), ready, request));
+                await Task.WhenAny(ready.Task, sharedFrames);
+                if (ready.Task.IsCompletedSuccessfully)
+                    Status.Text = "Fans are following lighting sync at 100% brightness.";
+                await sharedFrames;
+            }
+        }
+        finally
+        {
+            try
+            {
+                if (!lifetime.IsCancellationRequested && sharedFrames is not null && client is { } connected && board is { } target)
+                {
+                    board = await connected.ApplyFanFramesAsync(target, mapped, output => previous[output.Header], lifetime.Token);
+                    Status.Text = "Previous fan lighting restored.";
+                }
+            }
+            finally
+            {
+                sharedFrames = null;
+                sharedControl = false;
+                UpdateControls();
+                StartAnimation();
+            }
+        }
+    }
+
     internal Task CloseAsync(bool blackout)
     {
         lifetime.Cancel();
@@ -358,7 +433,7 @@ public partial class FanLightingPane : UserControl
         if (!blackout || client is not { } connected || board is not { } target || mapped.Length == 0)
             return Task.CompletedTask;
 
-        Task? frames = animationFrames;
+        Task? frames = sharedFrames ?? animationFrames;
         return Task.Run(async () =>
         {
             using var deadline = new CancellationTokenSource(TimeSpan.FromMilliseconds(1400));

@@ -136,6 +136,7 @@ try {
 finally { $zip.Dispose() }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'ThirdPartyNotices.txt') -Destination $licenses -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'LibreHardwareMonitor-MPL-2.0.txt') -Destination $licenses -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'NAudio-MIT.txt') -Destination $licenses -Force
 
 $previousDotnetRoot = $env:DOTNET_ROOT_X64
 $previousRollForward = $env:DOTNET_ROLL_FORWARD

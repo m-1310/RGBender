@@ -65,7 +65,16 @@ internal sealed partial class OpenRgbClient
         while (await timer.WaitForNextTickAsync(token));
     }
 
-    public async Task RunFanAnimationAsync(RgbController target, IReadOnlyList<FanOutput> profiles, CancellationToken token)
+    public Task<RgbController> ApplyFanFramesAsync(RgbController target, IReadOnlyList<FanOutput> profiles,
+        Func<FanOutput, uint[]> render, CancellationToken token) =>
+        WriteFanFramesAsync(target, profiles, (profile, _) => render(profile), continuous: false, null, token);
+
+    public async Task RunFanAnimationAsync(RgbController target, IReadOnlyList<FanOutput> profiles,
+        Func<FanOutput, double, uint[]> render, TaskCompletionSource? firstFrame, CancellationToken token) =>
+        await WriteFanFramesAsync(target, profiles, render, continuous: true, firstFrame, token);
+
+    private async Task<RgbController> WriteFanFramesAsync(RgbController target, IReadOnlyList<FanOutput> profiles,
+        Func<FanOutput, double, uint[]> render, bool continuous, TaskCompletionSource? firstFrame, CancellationToken token)
     {
         using var client = await ConnectAsync(token);
         NetworkStream stream = client.GetStream();
@@ -73,84 +82,77 @@ internal sealed partial class OpenRgbClient
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(40));
         var clock = Stopwatch.StartNew();
         uint? previousId = null;
+        var sent = new Dictionary<int, uint[]>();
+        RgbController device;
 
         do
         {
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
             deadline.CancelAfter(TimeSpan.FromSeconds(4));
             CancellationToken request = deadline.Token;
-            var current = (await ReadControllersAsync(stream, version, request)).Where(device => device.Matches(target)).Take(2).ToArray();
+            var current = (await ReadControllersAsync(stream, version, request)).Where(item => item.Matches(target)).Take(2).ToArray();
             if (current.Length != 1)
                 throw new IOException("The fan lighting controller disconnected.");
 
-            RgbController device = current[0];
+            device = current[0];
             RgbMode direct = device.Modes.FirstOrDefault(mode => mode.HasLedColors && mode.Name == "Direct") ??
                 throw new IOException("The motherboard does not expose direct fan lighting.");
-            if (device.ActiveMode != direct.Index)
-                await SendAsync(stream, device.Id, UpdateMode, EncodeMode(direct, version), request);
+            bool modeChanged = device.ActiveMode != direct.Index || (direct.HasBrightness && direct.Brightness != direct.BrightnessMax);
+            bool confirm = previousId != device.Id || modeChanged;
+            if (modeChanged)
+            {
+                RgbMode full = direct.HasBrightness ? direct with { Brightness = direct.BrightnessMax } : direct;
+                await SendAsync(stream, device.Id, UpdateMode, EncodeMode(full, version), request);
+            }
+            if (confirm)
+                sent.Clear();
 
-            var frames = new List<(int Offset, uint[] Colors)>();
             double seconds = clock.Elapsed.TotalSeconds;
             foreach (FanOutput profile in profiles)
             {
                 RgbZone? zone = device.Zones.FirstOrDefault(item => item.Name == profile.Header && item.LedCount == profile.LedCount);
-                if (zone is null)
+                if (zone is null || zone.LedCount == 0)
                     throw new IOException($"{profile.Name} is disconnected or its LED count changed.");
 
-                uint[] colors = profile.Render(seconds);
+                uint[] colors = render(profile, seconds);
+                if (colors.Length != zone.LedCount)
+                    throw new IOException($"RGBender rendered the wrong LED count for {profile.Name}.");
+                int offset = LedOffset(device, zone.Index);
+                if (device.LedColors.Length - offset < colors.Length)
+                    throw new IOException($"The controller did not report all LED colors for {profile.Name}.");
+                if (sent.TryGetValue(zone.Index, out uint[]? previous) && previous.AsSpan().SequenceEqual(colors) &&
+                    device.LedColors.AsSpan().Slice(offset, colors.Length).SequenceEqual(colors))
+                    continue;
+
                 await SendAsync(stream, device.Id, UpdateZoneLeds, EncodeLeds(colors, zone.Index), request);
-                if (previousId != device.Id)
-                {
-                    int offset = checked((int)device.Zones.Take(zone.Index).Sum(item => (long)item.LedCount));
-                    frames.Add((offset, colors));
-                }
+                sent[zone.Index] = colors;
             }
 
-            if (previousId != device.Id)
+            if (confirm)
             {
                 RgbController observed = await ReadControllerAsync(stream, device.Id, version, request);
-                if (!observed.Matches(device) || frames.Any(frame =>
-                        !observed.LedColors.Skip(frame.Offset).Take(frame.Colors.Length).SequenceEqual(frame.Colors)))
-                    throw new IOException("The fan controller did not confirm the effect.");
+                if (!observed.Matches(device) || observed.ActiveMode != direct.Index ||
+                    (direct.HasBrightness && observed.Modes.FirstOrDefault(mode => mode.Index == direct.Index)?.Brightness != direct.BrightnessMax) ||
+                    sent.Any(frame => !observed.LedColors.Skip(LedOffset(device, frame.Key)).Take(frame.Value.Length).SequenceEqual(frame.Value)))
+                    throw new IOException("The fan controller did not confirm the requested LED frame.");
+                device = observed;
                 previousId = device.Id;
+                firstFrame?.TrySetResult();
             }
+
+            if (!continuous)
+                return device;
         }
         while (await timer.WaitForNextTickAsync(token));
+
+        return device;
     }
 
-    public async Task BlackoutFansAsync(RgbController target, IReadOnlyList<FanOutput> mapped, CancellationToken token)
-    {
-        using var client = await ConnectAsync(token);
-        NetworkStream stream = client.GetStream();
-        uint version = await HandshakeAsync(stream, token);
-        RgbController[] matches = (await ReadControllersAsync(stream, version, token))
-            .Where(device => device.Matches(target)).Take(2).ToArray();
-        if (matches.Length != 1)
-            throw new IOException("The fan controller is unavailable.");
+    internal static int LedOffset(RgbController device, int zoneIndex) =>
+        checked((int)device.Zones.Take(zoneIndex).Sum(zone => (long)zone.LedCount));
 
-        RgbController device = matches[0];
-        RgbZone[] zones = device.Zones.Where(zone => zone.LedCount > 0 &&
-            mapped.Any(output => output.Header == zone.Name && output.LedCount == zone.LedCount)).ToArray();
-        if (zones.Length == 0)
-            return;
-
-        RgbMode direct = device.Modes.FirstOrDefault(mode => mode.HasLedColors && mode.Name == "Direct") ??
-            throw new IOException("The motherboard does not expose direct fan lighting.");
-        if (device.ActiveMode != direct.Index)
-            await SendAsync(stream, device.Id, UpdateMode, EncodeMode(direct, version), token);
-
-        foreach (RgbZone zone in zones)
-            await SendAsync(stream, device.Id, UpdateZoneLeds, EncodeLeds(new uint[checked((int)zone.LedCount)], zone.Index), token);
-
-        RgbController observed = await ReadControllerAsync(stream, device.Id, version, token);
-        if (!observed.Matches(device) || zones.Any(zone =>
-        {
-            int offset = checked((int)device.Zones.Take(zone.Index).Sum(item => (long)item.LedCount));
-            return observed.LedColors.Length < offset + zone.LedCount ||
-                observed.LedColors.Skip(offset).Take(checked((int)zone.LedCount)).Any(value => value != 0);
-        }))
-            throw new IOException("The fan controller did not confirm lights off.");
-    }
+    public async Task BlackoutFansAsync(RgbController target, IReadOnlyList<FanOutput> mapped, CancellationToken token) =>
+        await ApplyFanFramesAsync(target, mapped, output => new uint[checked((int)output.LedCount)], token);
 
     public async Task<RgbController> ConfigureZoneAsync(RgbController target, RgbZone selected, uint count, CancellationToken token)
     {

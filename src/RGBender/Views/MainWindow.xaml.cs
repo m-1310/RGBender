@@ -36,7 +36,7 @@ public partial class MainWindow : Window
     private CancellationTokenSource? lightingCancellation;
     private Task? lightingTask;
     private Dictionary<LightEntry, WizReading>? screenSyncOriginals;
-    private bool testingSides;
+    private LightingActivity lightingActivity;
     private static readonly RgbColor LeftTestColor = new(255, 112, 0);
     private static readonly RgbColor RightTestColor = new(20, 80, 255);
     private string? restoreWarning;
@@ -48,7 +48,7 @@ public partial class MainWindow : Window
         LightList.ItemsSource = lights;
         refreshTimer.Tick += async (_, _) => await RefreshAutomaticallyAsync();
         syncSaveTimer.Tick += (_, _) => { syncSaveTimer.Stop(); SaveSyncPreferences(); };
-        foreach (Slider slider in new[] { SyncBrightness, Smoothing, EdgeWidth })
+        foreach (Slider slider in new[] { Smoothing, EdgeWidth })
             slider.ValueChanged += (_, _) =>
             {
                 if (initialized && !closing)
@@ -99,7 +99,11 @@ public partial class MainWindow : Window
             refreshTimer.Start();
         await restoreFans;
         if (!closing)
+        {
+            UpdateControls();
+            ResumeScreenSyncIfReady();
             await ActivateSelectedTabAsync();
+        }
     }
 
     private async void WindowClosing(object? sender, CancelEventArgs e)
@@ -116,18 +120,18 @@ public partial class MainWindow : Window
         if (closing)
             return;
 
-        Task blackout = PrepareExit(windowsEnding: false);
+        PrepareExit();
         Task restoreLights = lightingTask ?? Task.CompletedTask;
         try { await restoreLights; }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException or SocketException or OperationCanceledException) { }
-        await blackout;
+        await PcLighting.CloseAsync(blackout: false);
         await Dispatcher.Yield(DispatcherPriority.Background);
         tray?.Dispose();
         exitCompleted = true;
         Close();
     }
 
-    private Task PrepareExit(bool windowsEnding)
+    private void PrepareExit()
     {
         closing = true;
         refreshTimer.Stop();
@@ -136,13 +140,17 @@ public partial class MainWindow : Window
         lightingCancellation?.Cancel();
         HardwareMonitor.Close();
         lifetime.Cancel();
-        return PcLighting.CloseAsync(windowsEnding && CurrentApp.Preferences.FanBlackout);
     }
 
     internal void HandleSessionEnding()
     {
         if (!closing)
-            PrepareExit(windowsEnding: true).GetAwaiter().GetResult();
+        {
+            PrepareExit();
+            bool blackout = CurrentApp.Preferences.FanBlackout;
+            Task.WhenAll(PcLighting.CloseAsync(blackout), blackout ? BlackoutWiZForShutdownAsync() : Task.CompletedTask)
+                .GetAwaiter().GetResult();
+        }
         tray?.Dispose();
         tray = null;
     }
@@ -194,6 +202,7 @@ public partial class MainWindow : Window
 
         int tab = MainTabs.SelectedIndex;
         SavePreferences(CurrentApp.Preferences with { SelectedTab = tab >= LegacyRazerTabIndex ? tab + 1 : tab });
+        UpdateControls();
         await ActivateSelectedTabAsync();
     }
 
@@ -265,12 +274,7 @@ public partial class MainWindow : Window
                 UpdateControls();
         }
 
-        if (pendingScreenSync && !busy && !closing && (AssignedLight(ScreenZone.Left)?.Reading is not null ||
-            AssignedLight(ScreenZone.Right)?.Reading is not null))
-        {
-            pendingScreenSync = false;
-            _ = RunLightingAsync(testSides: false);
-        }
+        ResumeScreenSyncIfReady();
     }
 
     private async Task RefreshAsync(bool discoverNew, CancellationToken cancellationToken)
@@ -481,17 +485,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void SyncClicked(object sender, RoutedEventArgs e)
-    {
-        if (!testingSides)
-        {
-            pendingScreenSync = false;
-            try { store.SaveScreenSync(lightingTask is null); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-            { SetStatus($"Could not save screen sync. {ex.Message}"); return; }
-        }
-        await RunLightingAsync(testSides: false);
-    }
+
 
     private void SavePreferences(AppPreferences preferences)
     {
@@ -500,56 +494,7 @@ public partial class MainWindow : Window
         { SetStatus($"Could not save settings. {ex.Message}"); }
     }
 
-    private async void TestClicked(object sender, RoutedEventArgs e) => await RunLightingAsync(testSides: true);
 
-    private async Task RunLightingAsync(bool testSides)
-    {
-        string operation = testSides ? "Side test" : "Screen sync";
-        if (lightingTask is not null)
-        {
-            lightingCancellation?.Cancel();
-            SetStatus($"Stopping {operation.ToLowerInvariant()}…");
-            UpdateControls();
-            return;
-        }
-
-        LightEntry[] targets = new[] { AssignedLight(ScreenZone.Left), AssignedLight(ScreenZone.Right) }
-            .OfType<LightEntry>().Where(light => light.Reading is not null).ToArray();
-        if (targets.Length < (testSides ? 2 : 1))
-            return;
-
-        refreshCancellation?.Cancel();
-        using var cancellation = new CancellationTokenSource();
-        testingSides = testSides;
-        lightingCancellation = cancellation;
-        lightingTask = testSides ? RunSideTestAsync(targets, cancellation.Token) : RunSyncAsync(targets, cancellation.Token);
-        UpdateControls();
-
-        string result;
-        try
-        {
-            await lightingTask;
-            result = testSides ? "Both bulbs confirmed the test colors." : "Screen sync stopped.";
-        }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
-        {
-            result = $"{operation} stopped.";
-        }
-        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException or SocketException)
-        {
-            result = $"{operation} stopped. {ex.Message}";
-        }
-        finally
-        {
-            lightingTask = null;
-            lightingCancellation = null;
-        }
-
-        SetStatus(result);
-        UpdateControls();
-        if (!closing)
-            SaveSyncPreferences();
-    }
 
     private async Task RunSideTestAsync(LightEntry[] targets, CancellationToken cancellationToken)
     {
@@ -588,82 +533,15 @@ public partial class MainWindow : Window
 
     private async Task<Dictionary<LightEntry, WizReading>> ReadStatesAsync(LightEntry[] targets, CancellationToken cancellationToken)
     {
-        var originals = new Dictionary<LightEntry, WizReading>();
-        foreach (LightEntry target in targets)
-        {
-            WizReading? state = await wiz.ProbeAsync(IPAddress.Parse(target.Settings.Address), cancellationToken);
-            if (state?.Id == target.Settings.Id)
-                originals.Add(target, state);
-        }
-
-        return originals;
+        var readings = await Task.WhenAll(targets.Select(async target =>
+            (Target: target, Reading: await wiz.ProbeAsync(IPAddress.Parse(target.Settings.Address), cancellationToken))));
+        return readings.Where(pair => pair.Reading?.Id == pair.Target.Settings.Id)
+            .ToDictionary(pair => pair.Target, pair => pair.Reading!);
     }
 
-    private async Task RunSyncAsync(LightEntry[] targets, CancellationToken cancellationToken)
-    {
-        await Task.Yield();
-        var originals = await ReadStatesAsync(targets, cancellationToken);
-        var changed = new HashSet<LightEntry>();
-        screenSyncOriginals = originals;
-        var lastSent = new Dictionary<LightEntry, (RgbColor Color, int Brightness)>();
-        var leftFilter = new ScreenColorFilter();
-        var rightFilter = new ScreenColorFilter();
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        double previousSample = 0;
-        try
-        {
-            if (originals.Count == 0)
-                throw new IOException("No assigned light was reachable.");
 
-            SetStatus($"Following the primary display on {originals.Count} {(originals.Count == 1 ? "light" : "lights")}.");
-            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(160));
-            do
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                SyncSettings settings = CurrentSyncSettings();
-                var sampled = await Task.Run(() => DesktopColorSampler.Capture(settings.EdgeWidth), cancellationToken);
-                int brightness = settings.Brightness;
-                double elapsed = clock.Elapsed.TotalSeconds;
-                double retention = Math.Pow(settings.Smoothing / 100.0, Math.Max(0.001, elapsed - previousSample) / 0.3);
-                previousSample = elapsed;
-                RgbColor left = leftFilter.Add(sampled.Left, retention);
-                RgbColor right = rightFilter.Add(sampled.Right, retention);
-                LeftSwatch.Background = BrushFor(left);
-                RightSwatch.Background = BrushFor(right);
 
-                await Task.WhenAll(originals.Keys.Select(async light =>
-                {
-                    RgbColor color = light.Zone == ScreenZone.Left ? left : right;
-                    // A black sample can also mean the desktop is locked or the content is protected.
-                    if (Math.Max(color.Red, Math.Max(color.Green, color.Blue)) < 4)
-                        return;
-
-                    var update = (Color: color, Brightness: brightness);
-                    if (lastSent.TryGetValue(light, out var last) && last.Brightness == brightness &&
-                        ColorDistance(last.Color, color) < 4)
-                        return;
-
-                    changed.Add(light);
-                    WizReading before = await wiz.SetAsync(light.Settings, WizClient.ColorCommand(color, brightness),
-                        cancellationToken, quick: true);
-                    lastSent[light] = update;
-                    if (light.Reading?.IsOn != true)
-                    {
-                        light.Update(before with { IsOn = true, Color = color, Brightness = brightness, Scene = 0 });
-                        UpdateControls();
-                    }
-                }));
-            }
-            while (await timer.WaitForNextTickAsync(cancellationToken));
-        }
-        finally
-        {
-            await RestoreLightsAsync(originals, changed);
-            screenSyncOriginals = null;
-        }
-    }
-
-    private async Task RestoreLightsAsync(Dictionary<LightEntry, WizReading> originals, HashSet<LightEntry> changed)
+    private async Task RestoreLightsAsync(Dictionary<LightEntry, WizReading> originals, HashSet<LightEntry> changed, bool powerOnly = false)
     {
         using var restoreDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         var failures = await Task.WhenAll(changed.Select(async light =>
@@ -671,6 +549,14 @@ public partial class MainWindow : Window
             WizReading original = originals[light];
             try
             {
+                if (powerOnly)
+                {
+                    var restored = await wiz.SetAndConfirmAsync(light.Settings, new { state = original.IsOn },
+                        reading => reading.IsOn == original.IsOn, restoreDeadline.Token);
+                    light.Update(restored);
+                    return null;
+                }
+
                 try
                 {
                     await wiz.SetAsync(light.Settings, WizClient.RestoreCommand(original with { IsOn = true }), restoreDeadline.Token);
@@ -725,7 +611,7 @@ public partial class MainWindow : Window
 
     private static Brush BrushFor(RgbColor color) => new SolidColorBrush(Color.FromRgb(color.Red, color.Green, color.Blue));
 
-    private SyncSettings CurrentSyncSettings() => new((int)SyncBrightness.Value, (int)Smoothing.Value, (int)EdgeWidth.Value);
+    private SyncSettings CurrentSyncSettings() => new(100, (int)Smoothing.Value, (int)EdgeWidth.Value);
 
     private void SaveSyncPreferences()
     {
@@ -779,10 +665,19 @@ public partial class MainWindow : Window
         RightAssignment.ToolTip = RightAssignment.Text;
         bool active = lightingTask is not null;
         bool canStop = active && !closing && lightingCancellation?.IsCancellationRequested != true;
-        SyncButton.Content = active && !testingSides ? "Stop s_ync" : "Start s_ync";
-        TestButton.Content = active && testingSides ? "Stop _test" : "_Test sides";
-        SyncButton.IsEnabled = (editing && (left?.Reading is not null || right?.Reading is not null)) || (canStop && !testingSides);
-        TestButton.IsEnabled = (editing && left?.Reading is not null && right?.Reading is not null) || (canStop && testingSides);
+        bool canSwitch = canStop && !busy;
+        bool fansMapped = PcLighting?.HasMappedOutputs == true;
+        bool screenTargets = fansMapped || left?.Reading is not null || right?.Reading is not null;
+        bool sharedTargets = fansMapped || lights.Count > 0;
+        SyncButton.Content = active && lightingActivity == LightingActivity.Screen ? "Stop screen s_ync" : "Screen s_ync";
+        MusicButton.Content = active && lightingActivity == LightingActivity.Music ? "Stop _music sync" : "_Music sync";
+        BlackoutButton.Content = active && lightingActivity == LightingActivity.Blackout ? "Restore _lighting" : "_Blackout";
+        TestButton.Content = active && lightingActivity == LightingActivity.SideTest ? "Stop _test" : "_Test sides";
+        SyncButton.IsEnabled = (editing || canSwitch) && screenTargets;
+        MusicButton.IsEnabled = (editing || canSwitch) && sharedTargets;
+        BlackoutButton.IsEnabled = (editing || canSwitch) && sharedTargets;
+        TestButton.IsEnabled = (editing && left?.Reading is not null && right?.Reading is not null) ||
+            (canSwitch && lightingActivity == LightingActivity.SideTest);
         SwapButton.IsEnabled = editing && left is not null && right is not null;
     }
 

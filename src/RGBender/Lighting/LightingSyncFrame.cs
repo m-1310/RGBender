@@ -15,7 +15,22 @@ internal sealed record LightingSyncFrame(RgbColor Left, RgbColor Right, RgbColor
         return (int)Math.Round(ceiling * Math.Pow(Math.Min(1, peak / 220), 1.35));
     }
 
-    public static RgbColor AtFullBrightness(RgbColor color)
+    public static RgbColor VividScreenColor(RgbColor sample)
+    {
+        int peak = Math.Max(sample.Red, Math.Max(sample.Green, sample.Blue));
+        if (peak == 0)
+            return sample;
+
+        int neutral = Math.Min(sample.Red, Math.Min(sample.Green, sample.Blue));
+        double saturation = 1 - (double)neutral / peak;
+        double strength = Math.Clamp((saturation - 0.10) / 0.55, 0, 1) * Math.Clamp((peak - 45) / 120.0, 0, 1);
+        // Subtract a common neutral component so the hue stays in the same RGB direction.
+        int reduction = (int)Math.Round(neutral * strength * 0.70);
+        return AtFullBrightness(new RgbColor((byte)(sample.Red - reduction), (byte)(sample.Green - reduction),
+            (byte)(sample.Blue - reduction)));
+    }
+
+    private static RgbColor AtFullBrightness(RgbColor color)
     {
         int highest = Math.Max(color.Red, Math.Max(color.Green, color.Blue));
         if (highest == 0)

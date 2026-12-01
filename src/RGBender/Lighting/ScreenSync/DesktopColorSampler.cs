@@ -92,7 +92,7 @@ internal static class DesktopColorSampler
             int column = i / 4 % SampleSide;
             double distance = (double)(right ? SampleSide - 1 - column : column) / (SampleSide - 1);
             // Favor the visible colors nearest the lamp while keeping the rest of the edge in the blend.
-            double weight = (1 - 0.60 * distance) * (0.20 + 0.80 * high / 255.0) * (1 + 7 * chroma);
+            double weight = (1 - 0.60 * distance) * (0.20 + 0.80 * high / 255.0) * (1 + 10 * chroma);
             red += r * weight;
             green += g * weight;
             blue += b * weight;

@@ -200,7 +200,7 @@
                 </Border>
             </Grid>
 
-            <Border Grid.Row="2" x:Name="SharedLightingPanel" Style="{StaticResource Surface}">
+            <Border Grid.Row="2" Style="{StaticResource Surface}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -242,15 +242,17 @@
                         </Border>
                     </Grid>
                     <WrapPanel Grid.Row="2" Grid.ColumnSpan="3" Margin="0,10,0,0">
-                        <Button x:Name="WiZMusicButton" Content="WiZ m_usic sync" Click="WiZMusicClicked"
-                                Margin="0,0,7,0" ToolTip="Follow Windows audio on WiZ bulbs."/>
-                        <Button x:Name="MusicButton" Content="_All lights sync" Click="MusicClicked" Style="{StaticResource PrimaryButton}"
-                                Margin="0,0,7,0" ToolTip="Follow Windows audio on WiZ bulbs and mapped fans."/>
-                        <Button x:Name="SyncButton" Content="WiZ screen s_ync" Click="SyncClicked" Margin="0,0,7,0"
+                        <Button x:Name="SyncButton" Content="WiZ screen s_ync" Click="SyncClicked"
+                                Style="{StaticResource SyncModeButton}" Margin="0,0,7,0"
                                 ToolTip="Follow the primary display with the assigned WiZ bulbs."/>
-                        <Button x:Name="ScreenAndMusicButton" Content="Screen + _music sync" Click="ScreenAndMusicClicked" Margin="0,0,7,0"
-                                ToolTip="Use screen colors on WiZ and music colors on fans. Brightness follows audio and the WiZ bulbs dim with dark screen colors."/>
-                        <Button x:Name="TestButton" Content="_Test sides" Click="TestClicked" MinWidth="82" Margin="0,0,7,0"
+                        <Button x:Name="MusicButton" Content="_Music · WiZ + fans" Click="MusicClicked"
+                                Style="{StaticResource SyncModeButton}" Margin="0,0,7,0"
+                                ToolTip="Follow Windows audio on WiZ bulbs and mapped fan LEDs."/>
+                        <Button x:Name="WiZMusicButton" Content="WiZ music · _Fans off" Click="WiZMusicClicked"
+                                Style="{StaticResource SyncModeButton}" Margin="0,0,7,0"
+                                ToolTip="Follow Windows audio on WiZ and turn off mapped fan LEDs until you stop."/>
+                        <Button x:Name="TestButton" Content="_Test sides" Click="TestClicked" MinWidth="82"
+                                Style="{StaticResource SyncModeButton}" Margin="0,0,7,0"
                                 ToolTip="Preview amber on the left and blue on the right."/>
                         <Button x:Name="SwapButton" Content="S_wap sides" Click="SwapClicked" MinWidth="85"
                                 ToolTip="Exchange the left and right assignments."/>

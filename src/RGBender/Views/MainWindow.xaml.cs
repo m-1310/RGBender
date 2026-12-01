@@ -663,20 +663,24 @@ public partial class MainWindow : Window
         bool fansMapped = PcLighting?.HasMappedOutputs == true;
         bool screenTargets = left?.Reading is not null || right?.Reading is not null;
         bool screenActive = active && lightingActivity == LightingActivity.Screen;
-        bool combinedActive = active && lightingActivity == LightingActivity.ScreenAndMusic;
+        bool wizMusicActive = active && lightingActivity == LightingActivity.WiZMusic;
+        bool allMusicActive = active && lightingActivity == LightingActivity.Music;
+        bool testingSides = active && lightingActivity == LightingActivity.SideTest;
         bool wizTargets = lights.Count > 0;
         bool sharedTargets = fansMapped || wizTargets;
+        SyncButton.Tag = screenActive;
+        WiZMusicButton.Tag = wizMusicActive;
+        MusicButton.Tag = allMusicActive;
+        TestButton.Tag = testingSides;
         SyncButton.Content = screenActive ? "Stop WiZ screen s_ync" : "WiZ screen s_ync";
-        WiZMusicButton.Content = active && lightingActivity == LightingActivity.WiZMusic ? "Stop WiZ m_usic sync" : "WiZ m_usic sync";
-        MusicButton.Content = active && lightingActivity == LightingActivity.Music ? "Stop _all lights sync" : "_All lights sync";
-        ScreenAndMusicButton.Content = combinedActive ? "Stop screen + _music sync" : "Screen + _music sync";
-        TestButton.Content = active && lightingActivity == LightingActivity.SideTest ? "Stop _test" : "_Test sides";
+        MusicButton.Content = allMusicActive ? "Stop _music · WiZ + fans" : "_Music · WiZ + fans";
+        WiZMusicButton.Content = wizMusicActive ? "Stop WiZ music · _Fans off" : "WiZ music · _Fans off";
+        TestButton.Content = testingSides ? "Stop _test" : "_Test sides";
         SyncButton.IsEnabled = ((editing || canSwitch) && screenTargets) || (canSwitch && screenActive);
         WiZMusicButton.IsEnabled = (editing || canSwitch) && wizTargets;
         MusicButton.IsEnabled = (editing || canSwitch) && sharedTargets;
-        ScreenAndMusicButton.IsEnabled = ((editing || canSwitch) && screenTargets) || (canSwitch && combinedActive);
         TestButton.IsEnabled = (editing && left?.Reading is not null && right?.Reading is not null) ||
-            (canSwitch && lightingActivity == LightingActivity.SideTest);
+            (canSwitch && testingSides);
         SwapButton.IsEnabled = editing && left is not null && right is not null;
     }
 

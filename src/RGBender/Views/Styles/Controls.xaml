@@ -72,6 +72,16 @@
             <Setter Property="Foreground" Value="{DynamicResource AccentText}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource AccentOutline}"/>
         </Style>
+        <Style x:Key="SyncModeButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Accent}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource AccentText}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentOutline}"/>
+                    <Setter Property="AutomationProperties.ItemStatus" Value="Active"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
         <Style TargetType="TextBox">
             <Setter Property="Background" Value="{DynamicResource Field}"/>
             <Setter Property="Foreground" Value="{DynamicResource Text}"/>

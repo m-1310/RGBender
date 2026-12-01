@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.19
+
+- Highlight the active sync button.
+- Keep Screen Sync on WiZ and offer Music Sync with mapped fan LEDs synced or temporarily off.
+- Boost saturation on colorful screen edges while preserving the screen-driven brightness.
+
 ## 0.2.18
 
 - Dim WiZ bulbs with dark screen colors instead of converting shadows into bright white.

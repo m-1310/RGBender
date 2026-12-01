@@ -33,9 +33,6 @@ public partial class FanLightingPane : UserControl
     internal bool IsUpdating => busy || sharedControl;
     internal bool HasMappedOutputs => outputs.Count > 0;
 
-    private void SharedLightingClicked(object sender, RoutedEventArgs e) =>
-        (Window.GetWindow(this) as MainWindow)?.ShowSharedLighting();
-
     internal async Task<bool> RestoreAsync(IReadOnlyList<FanOutput> desired)
     {
         bool restored = false;
@@ -356,7 +353,7 @@ public partial class FanLightingPane : UserControl
         }
     }
 
-    internal async Task RunSharedAsync(Func<LightingSyncFrame> readFrame, CancellationToken token)
+    internal async Task RunSharedAsync(Func<LightingSyncFrame> readFrame, bool turnOff, CancellationToken token)
     {
         if (IsUpdating)
             throw new IOException("Wait for the current fan lighting change to finish.");
@@ -384,6 +381,16 @@ public partial class FanLightingPane : UserControl
                 if (target.LedColors.Length - offset < zone.LedCount)
                     throw new IOException($"{output.Name} did not report all of its LED colors.");
                 previous.Add(output.Header, target.LedColors.AsSpan(offset, checked((int)zone.LedCount)).ToArray());
+            }
+
+            if (turnOff)
+            {
+                Status.Text = "Turning fan LEDs off…";
+                sharedFrames = Task.Run(() => connected.BlackoutFansAsync(target, mapped, request));
+                await sharedFrames;
+                Status.Text = "Fan LEDs are off during WiZ Music Sync.";
+                await Task.Delay(Timeout.Infinite, request);
+                return;
             }
 
             Status.Text = "Starting shared fan lighting…";

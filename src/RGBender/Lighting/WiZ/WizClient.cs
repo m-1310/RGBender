@@ -152,7 +152,7 @@ internal sealed class WizClient
     public static object ScreenColorCommand(RgbColor sample, int brightness)
     {
         int peak = Math.Max(sample.Red, Math.Max(sample.Green, sample.Blue));
-        RgbColor color = LightingSyncFrame.AtFullBrightness(sample);
+        RgbColor color = LightingSyncFrame.VividScreenColor(sample);
         if (brightness < 10)
             color = EffectColors.Blend(default, color, brightness / 10.0);
 

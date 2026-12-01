@@ -11,19 +11,13 @@ namespace RGBender;
 
 public partial class MainWindow
 {
-    private enum LightingActivity { Screen, WiZMusic, Music, ScreenAndMusic, SideTest }
+    private enum LightingActivity { Screen, WiZMusic, Music, SideTest }
 
     private async void SyncClicked(object sender, RoutedEventArgs e) => await RunLightingAsync(LightingActivity.Screen);
     private async void MusicClicked(object sender, RoutedEventArgs e) => await RunLightingAsync(LightingActivity.Music);
-    private async void ScreenAndMusicClicked(object sender, RoutedEventArgs e) => await RunLightingAsync(LightingActivity.ScreenAndMusic);
+
     private async void WiZMusicClicked(object sender, RoutedEventArgs e) => await RunLightingAsync(LightingActivity.WiZMusic);
     private async void TestClicked(object sender, RoutedEventArgs e) => await RunLightingAsync(LightingActivity.SideTest);
-
-    internal void ShowSharedLighting()
-    {
-        MainTabs.SelectedIndex = 0;
-        Dispatcher.BeginInvoke(() => SharedLightingPanel.BringIntoView(), DispatcherPriority.Loaded);
-    }
 
     private void ResumeScreenSyncIfReady()
     {
@@ -83,7 +77,7 @@ public partial class MainWindow
             ? new[] { AssignedLight(ScreenZone.Left), AssignedLight(ScreenZone.Right) }.OfType<LightEntry>().ToArray()
             : lights.ToArray();
         if (mode == LightingActivity.SideTest ? targets.Length != 2 :
-            targets.Length == 0 && (usesScreen || !(usesFans && PcLighting.HasMappedOutputs)))
+            targets.Length == 0 && (mode != LightingActivity.Music || !PcLighting.HasMappedOutputs))
             return;
         if (mode != LightingActivity.SideTest && !RememberScreenSync(mode == LightingActivity.Screen))
             return;
@@ -139,18 +133,17 @@ public partial class MainWindow
         }
     }
 
-    private static bool UsesMusic(LightingActivity mode) => mode is LightingActivity.WiZMusic or LightingActivity.Music or LightingActivity.ScreenAndMusic;
+    private static bool UsesMusic(LightingActivity mode) => mode is LightingActivity.WiZMusic or LightingActivity.Music;
 
-    private static bool UsesScreen(LightingActivity mode) => mode is LightingActivity.Screen or LightingActivity.ScreenAndMusic;
+    private static bool UsesScreen(LightingActivity mode) => mode == LightingActivity.Screen;
 
-    private static bool UsesFans(LightingActivity mode) => mode is LightingActivity.Music or LightingActivity.ScreenAndMusic;
+    private static bool UsesFans(LightingActivity mode) => UsesMusic(mode);
 
     private static string ActivityName(LightingActivity mode) => mode switch
     {
         LightingActivity.Screen => "Screen sync",
         LightingActivity.WiZMusic => "WiZ music sync",
         LightingActivity.Music => "All lights sync",
-        LightingActivity.ScreenAndMusic => "Screen + music sync",
         _ => "Side test"
     };
 
@@ -165,7 +158,7 @@ public partial class MainWindow
         var originals = await ReadStatesAsync(targets, request);
         bool fansMapped = UsesFans(mode) && PcLighting.HasMappedOutputs;
         bool followsScreen = UsesScreen(mode);
-        if (originals.Count == 0 && (followsScreen || !fansMapped))
+        if (originals.Count == 0 && (mode != LightingActivity.Music || !fansMapped))
             throw new IOException(followsScreen ? "No assigned WiZ bulbs could be reached." : "No selected lights could be reached.");
 
         await using MusicCapture? music = UsesMusic(mode) ? new MusicCapture() : null;
@@ -175,7 +168,7 @@ public partial class MainWindow
         screenSyncOriginals = originals;
         LightingSyncFrame shared = music?.ReadFrame() ?? LightingSyncFrame.Solid(new RgbColor(189, 168, 255));
         Task fanTask = fansMapped
-            ? PcLighting.RunSharedAsync(() => Volatile.Read(ref shared), request)
+            ? PcLighting.RunSharedAsync(() => Volatile.Read(ref shared), turnOff: mode == LightingActivity.WiZMusic, request)
             : Task.Delay(Timeout.Infinite, request);
         Task bulbTask = StreamFramesAsync();
         try
@@ -209,7 +202,7 @@ public partial class MainWindow
             string status = mode switch
             {
                 LightingActivity.Screen => $"Following screen colors and brightness on {connected}.",
-                LightingActivity.ScreenAndMusic => $"Screen colors on {connected}{(fansMapped ? ", music colors on fans" : "")}. WiZ brightness follows the screen and audio.",
+                LightingActivity.WiZMusic => $"Following Windows audio on {connected}{(fansMapped ? " with fan LEDs off" : "")}.",
                 _ => $"Following Windows audio on {connected}{(fansMapped ? " and mapped fans" : "")}."
             };
             SetStatus(status);
@@ -241,8 +234,8 @@ public partial class MainWindow
 
                 if (firstFrame || frame != previous)
                 {
-                    RgbColor leftPreview = followsScreen ? LightingSyncFrame.AtFullBrightness(frame.Left) : frame.Left;
-                    RgbColor rightPreview = followsScreen ? LightingSyncFrame.AtFullBrightness(frame.Right) : frame.Right;
+                    RgbColor leftPreview = followsScreen ? LightingSyncFrame.VividScreenColor(frame.Left) : frame.Left;
+                    RgbColor rightPreview = followsScreen ? LightingSyncFrame.VividScreenColor(frame.Right) : frame.Right;
                     LeftSwatch.Background = BrushFor(EffectColors.Blend(default, leftPreview, leftBrightness / 100.0));
                     RightSwatch.Background = BrushFor(EffectColors.Blend(default, rightPreview, rightBrightness / 100.0));
                     SyncBrightnessHint.Text = followsScreen

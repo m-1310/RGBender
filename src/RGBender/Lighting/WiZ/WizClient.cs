@@ -149,13 +149,16 @@ internal sealed class WizClient
         return ColorCommand(color, Math.Max(minimumDimming, brightness));
     }
 
-    public static object ScreenColorCommand(RgbColor color, int brightness)
+    public static object ScreenColorCommand(RgbColor sample, int brightness)
     {
+        int peak = Math.Max(sample.Red, Math.Max(sample.Green, sample.Blue));
+        RgbColor color = LightingSyncFrame.AtFullBrightness(sample);
         if (brightness < 10)
             color = EffectColors.Blend(default, color, brightness / 10.0);
 
-        // Move the neutral component to the bulb's cool-white emitter and keep the colored component on RGB.
-        int white = Math.Min(color.Red, Math.Min(color.Green, color.Blue));
+        // Keep shadows on RGB. Blend in the stronger white emitter for bright neutral screen colors.
+        double whiteMix = Math.Clamp((peak - 125) / 85.0, 0, 1);
+        int white = (int)Math.Round(Math.Min(color.Red, Math.Min(color.Green, color.Blue)) * whiteMix);
         return new { state = true, r = color.Red - white, g = color.Green - white, b = color.Blue - white,
             c = white, w = 0, dimming = Math.Max(10, brightness) };
     }

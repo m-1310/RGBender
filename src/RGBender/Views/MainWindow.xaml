@@ -213,7 +213,7 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <DockPanel Grid.ColumnSpan="3" Margin="0,0,0,11">
-                        <TextBlock x:Name="SyncBrightnessHint" DockPanel.Dock="Right" Style="{StaticResource MutedText}" Text="Music 0–100% · Screen 100%"/>
+                        <TextBlock x:Name="SyncBrightnessHint" DockPanel.Dock="Right" Style="{StaticResource MutedText}" Text="Adaptive brightness"/>
                         <TextBlock Style="{StaticResource PanelTitle}" Text="Lighting sync"/>
                     </DockPanel>
                     <Grid Grid.Row="1">
@@ -249,7 +249,7 @@
                         <Button x:Name="SyncButton" Content="WiZ screen s_ync" Click="SyncClicked" Margin="0,0,7,0"
                                 ToolTip="Follow the primary display with the assigned WiZ bulbs."/>
                         <Button x:Name="ScreenAndMusicButton" Content="Screen + _music sync" Click="ScreenAndMusicClicked" Margin="0,0,7,0"
-                                ToolTip="Use screen colors on WiZ and music colors on fans. Brightness follows sound on both."/>
+                                ToolTip="Use screen colors on WiZ and music colors on fans. Brightness follows audio and the WiZ bulbs dim with dark screen colors."/>
                         <Button x:Name="TestButton" Content="_Test sides" Click="TestClicked" MinWidth="82" Margin="0,0,7,0"
                                 ToolTip="Preview amber on the left and blue on the right."/>
                         <Button x:Name="SwapButton" Content="S_wap sides" Click="SwapClicked" MinWidth="85"

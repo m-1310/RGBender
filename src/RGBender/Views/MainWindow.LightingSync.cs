@@ -208,12 +208,12 @@ public partial class MainWindow
             string connected = $"{originals.Count} WiZ {(originals.Count == 1 ? "bulb" : "bulbs")}";
             string status = mode switch
             {
-                LightingActivity.Screen => $"Following the primary display at 100% brightness on {connected}.",
-                LightingActivity.ScreenAndMusic => $"Screen colors on {connected}{(fansMapped ? ", music colors on fans" : "")}. Brightness follows Windows audio.",
+                LightingActivity.Screen => $"Following screen colors and brightness on {connected}.",
+                LightingActivity.ScreenAndMusic => $"Screen colors on {connected}{(fansMapped ? ", music colors on fans" : "")}. WiZ brightness follows the screen and audio.",
                 _ => $"Following Windows audio on {connected}{(fansMapped ? " and mapped fans" : "")}."
             };
             SetStatus(status);
-            int previousWizBrightness = -1;
+            bool firstFrame = true;
             using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(music is null ? 160 : 100));
             do
             {
@@ -233,24 +233,28 @@ public partial class MainWindow
                     };
                 }
 
-                int wizBrightness = frame.Brightness;
+                int leftBrightness = followsScreen ? LightingSyncFrame.ScreenBrightness(frame.Left, frame.Brightness) : frame.Brightness;
+                int rightBrightness = followsScreen ? LightingSyncFrame.ScreenBrightness(frame.Right, frame.Brightness) : frame.Brightness;
                 LightingSyncFrame previous = shared;
                 if (frame != previous)
                     Volatile.Write(ref shared, frame);
 
-                bool wizBrightnessChanged = wizBrightness != previousWizBrightness;
-                if (wizBrightnessChanged || frame.Left != previous.Left)
-                    LeftSwatch.Background = BrushFor(EffectColors.Blend(default, frame.Left, wizBrightness / 100.0));
-                if (wizBrightnessChanged || frame.Right != previous.Right)
-                    RightSwatch.Background = BrushFor(EffectColors.Blend(default, frame.Right, wizBrightness / 100.0));
-                if (music is not null && (wizBrightnessChanged || frame.Brightness != previous.Brightness))
-                    SyncBrightnessHint.Text = $"Music brightness {frame.Brightness}%";
-                previousWizBrightness = wizBrightness;
+                if (firstFrame || frame != previous)
+                {
+                    RgbColor leftPreview = followsScreen ? LightingSyncFrame.AtFullBrightness(frame.Left) : frame.Left;
+                    RgbColor rightPreview = followsScreen ? LightingSyncFrame.AtFullBrightness(frame.Right) : frame.Right;
+                    LeftSwatch.Background = BrushFor(EffectColors.Blend(default, leftPreview, leftBrightness / 100.0));
+                    RightSwatch.Background = BrushFor(EffectColors.Blend(default, rightPreview, rightBrightness / 100.0));
+                    SyncBrightnessHint.Text = followsScreen
+                        ? $"WiZ left {leftBrightness}% · Right {rightBrightness}%" : $"Music brightness {frame.Brightness}%";
+                    firstFrame = false;
+                }
 
                 await Task.WhenAll(originals.Keys.Select(async light =>
                 {
-                    RgbColor color = light.Zone == ScreenZone.Right ? frame.Right : frame.Left;
-                    int brightness = followsScreen && color == default ? 0 : wizBrightness;
+                    bool right = light.Zone == ScreenZone.Right;
+                    RgbColor color = right ? frame.Right : frame.Left;
+                    int brightness = right ? rightBrightness : leftBrightness;
                     bool retrying = retryAfter.TryGetValue(light, out TimeSpan retryAt);
                     if (retrying && clock.Elapsed < retryAt)
                         return;
@@ -303,7 +307,7 @@ public partial class MainWindow
     }
 
     private static RgbColor ScreenColor(RgbColor sample, ScreenColorFilter filter, double retention) =>
-        LightingSyncFrame.AtFullBrightness(filter.Add(sample, sample == default ? 0 : retention));
+        filter.Add(sample, sample == default ? 0 : retention);
 
     private Task BlackoutWiZForShutdownAsync()
     {

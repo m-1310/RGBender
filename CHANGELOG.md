@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.18
+
+- Dim WiZ bulbs with dark screen colors instead of converting shadows into bright white.
+- Use the WiZ white emitter for brighter tones and show the current left and right screen brightness.
+
 ## 0.2.17
 
 - Retry interrupted WiZ commands during sync while the other lights keep running.

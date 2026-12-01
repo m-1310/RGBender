@@ -6,7 +6,7 @@ namespace RGBender;
 internal enum AppTheme { Dark, Light }
 
 internal sealed record AppPreferences(AppTheme Theme = AppTheme.Dark, bool KeepInTray = true,
-    bool FanBlackout = true, int SelectedTab = 0, bool ResumeScreenSync = false);
+    bool FanBlackout = true, int SelectedTab = 0, bool ResumeScreenSync = false, bool FanLedsOffDuringSync = false);
 
 internal static class Appearance
 {

@@ -82,6 +82,8 @@ public partial class MainWindow : Window
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         { SetStatus($"Could not load saved lighting. {ex.Message}"); }
         LoadLightingControls(state);
+        muteFanLedsDuringSync = CurrentApp.Preferences.FanLedsOffDuringSync;
+        FanLedsOffToggle.IsChecked = muteFanLedsDuringSync;
         // Keep the saved tab numbering so existing preferences still open the intended page.
         int savedTab = CurrentApp.Preferences.SelectedTab;
         int visibleTab = savedTab switch
@@ -663,25 +665,22 @@ public partial class MainWindow : Window
         bool fansMapped = PcLighting?.HasMappedOutputs == true;
         bool screenTargets = left?.Reading is not null || right?.Reading is not null;
         bool screenActive = active && lightingActivity == LightingActivity.Screen;
-        bool wizMusicActive = active && lightingActivity == LightingActivity.WiZMusic;
         bool allMusicActive = active && lightingActivity == LightingActivity.Music;
         bool testingSides = active && lightingActivity == LightingActivity.SideTest;
         bool wizTargets = lights.Count > 0;
         bool sharedTargets = fansMapped || wizTargets;
         SyncButton.Tag = screenActive;
-        WiZMusicButton.Tag = wizMusicActive;
         MusicButton.Tag = allMusicActive;
         TestButton.Tag = testingSides;
         SyncButton.Content = screenActive ? "Stop WiZ screen s_ync" : "WiZ screen s_ync";
-        MusicButton.Content = allMusicActive ? "Stop _music · WiZ + fans" : "_Music · WiZ + fans";
-        WiZMusicButton.Content = wizMusicActive ? "Stop WiZ music · _Fans off" : "WiZ music · _Fans off";
+        MusicButton.Content = allMusicActive ? "Stop _music sync" : "_Music sync";
         TestButton.Content = testingSides ? "Stop _test" : "_Test sides";
         SyncButton.IsEnabled = ((editing || canSwitch) && screenTargets) || (canSwitch && screenActive);
-        WiZMusicButton.IsEnabled = (editing || canSwitch) && wizTargets;
         MusicButton.IsEnabled = (editing || canSwitch) && sharedTargets;
         TestButton.IsEnabled = (editing && left?.Reading is not null && right?.Reading is not null) ||
             (canSwitch && testingSides);
         SwapButton.IsEnabled = editing && left is not null && right is not null;
+        FanLedsOffToggle.IsEnabled = !closing && !busy;
     }
 
     private static string DescribeAssignment(LightEntry? light) => light is null

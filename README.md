@@ -7,7 +7,7 @@ RGBender is a Windows x64 desktop app for WiZ lighting, Gigabyte fan LEDs, and l
 ## Features
 
 - **WiZ lights** discovers compatible bulbs on the local network. Set power, color, and brightness for each bulb, assign left and right positions, or sync bulb colors to the primary display.
-- **Lighting sync** follows screen colors on assigned WiZ bulbs. Music Sync follows Windows audio on WiZ and mapped fans together, or uses WiZ while keeping the mapped fan LEDs off until sync stops.
+- **Lighting sync** follows screen colors on assigned WiZ bulbs. Music Sync follows Windows audio on WiZ and mapped fans together. The fan LED toggle can turn off the mapped fan LEDs during either mode.
 - **Fan lighting** controls LEDs on mapped Gigabyte RGB and ARGB headers. Effects include Static, Breathing, Pulse, Spectrum, Wave, Color Fade, Chase, and Off. The speed slider shows the duration of a full cycle. Fan speed is managed separately by the motherboard.
 - **Lighting profiles** save WiZ and fan lighting together. RGBender restores active settings at launch and can continue playback in the system tray.
 - **Hardware monitor** groups live CPU, GPU, memory, storage, and network readings. Available sensors vary by hardware and drivers.
@@ -20,7 +20,7 @@ Open the Windows x64 MSI from [Releases](../../releases) when an installer is av
 
 In **WiZ lights**, enable local communication in the WiZ app, then discover your bulbs or add them by private IPv4 address. In **Fan lighting**, map the header that is physically connected to your fan LEDs and enter the actual LED count for an addressable header. Use **Apply and save** to remember the effect on that output.
 
-In **Lighting sync** on the **WiZ lights** tab, choose **WiZ screen sync**, **Music · WiZ + fans**, or **WiZ music · Fans off**. The active mode is highlighted. Assign at least one WiZ bulb to a screen edge for Screen Sync.
+In **Lighting sync** on the **WiZ lights** tab, choose **WiZ screen sync** or **Music sync** and use **Fan LEDs off during sync** to change the fan behavior. The toggle works while sync is active and remembers its setting. Screen Sync uses the selected fan effect when the toggle is clear. Music Sync includes the fans when the toggle is clear. Assign at least one WiZ bulb to a screen edge for Screen Sync.
 
 In **Settings**, enable Windows startup to restore lighting when you sign in, or turn off WiZ and fan lighting at Windows sign-out or shutdown. Animated effects and sync run while RGBender is active in the tray. Settings and profiles stay in `%AppData%\RGBender` when you update the app.
 

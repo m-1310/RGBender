@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.20
+
+- Add a saved fan LED toggle that works during either Screen Sync or Music Sync.
+- Restore the selected fan effect when unmuting during Screen Sync or when stopping sync.
+
 ## 0.2.19
 
 - Highlight the active sync button.

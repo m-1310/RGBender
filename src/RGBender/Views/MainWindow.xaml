@@ -247,15 +247,15 @@
                                 ToolTip="Follow the primary display with the assigned WiZ bulbs."/>
                         <Button x:Name="MusicButton" Content="_Music · WiZ + fans" Click="MusicClicked"
                                 Style="{StaticResource SyncModeButton}" Margin="0,0,7,0"
-                                ToolTip="Follow Windows audio on WiZ bulbs and mapped fan LEDs."/>
-                        <Button x:Name="WiZMusicButton" Content="WiZ music · _Fans off" Click="WiZMusicClicked"
-                                Style="{StaticResource SyncModeButton}" Margin="0,0,7,0"
-                                ToolTip="Follow Windows audio on WiZ and turn off mapped fan LEDs until you stop."/>
+                                ToolTip="Follow Windows audio on WiZ and on the mapped fan LEDs when they are enabled."/>
                         <Button x:Name="TestButton" Content="_Test sides" Click="TestClicked" MinWidth="82"
                                 Style="{StaticResource SyncModeButton}" Margin="0,0,7,0"
                                 ToolTip="Preview amber on the left and blue on the right."/>
                         <Button x:Name="SwapButton" Content="S_wap sides" Click="SwapClicked" MinWidth="85"
                                 ToolTip="Exchange the left and right assignments."/>
+                        <CheckBox x:Name="FanLedsOffToggle" Content="Fan LEDs off during sync" Click="FanLedsOffClicked"
+                                  VerticalAlignment="Center" Margin="14,6,0,6"
+                                  ToolTip="Turn off mapped fan LEDs during Screen Sync or Music Sync. Your saved fan effect returns after sync."/>
                     </WrapPanel>
                     <Grid Grid.Row="1" Grid.Column="2" VerticalAlignment="Center">
                         <Grid.ColumnDefinitions>

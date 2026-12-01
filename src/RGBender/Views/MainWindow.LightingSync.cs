@@ -11,18 +11,38 @@ namespace RGBender;
 
 public partial class MainWindow
 {
-    private enum LightingActivity { Screen, WiZMusic, Music, SideTest }
+    private enum LightingActivity { Screen, Music, SideTest }
+
+    private volatile bool muteFanLedsDuringSync;
+    private TaskCompletionSource? fanMuteChanged;
 
     private async void SyncClicked(object sender, RoutedEventArgs e) => await RunLightingAsync(LightingActivity.Screen);
     private async void MusicClicked(object sender, RoutedEventArgs e) => await RunLightingAsync(LightingActivity.Music);
 
-    private async void WiZMusicClicked(object sender, RoutedEventArgs e) => await RunLightingAsync(LightingActivity.WiZMusic);
+
     private async void TestClicked(object sender, RoutedEventArgs e) => await RunLightingAsync(LightingActivity.SideTest);
+
+    private void FanLedsOffClicked(object sender, RoutedEventArgs e)
+    {
+        bool mute = FanLedsOffToggle.IsChecked == true;
+        try
+        {
+            CurrentApp.SavePreferences(CurrentApp.Preferences with { FanLedsOffDuringSync = mute });
+            muteFanLedsDuringSync = mute;
+            fanMuteChanged?.TrySetResult();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            FanLedsOffToggle.IsChecked = muteFanLedsDuringSync;
+            SetStatus($"Could not save the fan lighting option. {ex.Message}");
+        }
+    }
 
     private void ResumeScreenSyncIfReady()
     {
         bool assigned = AssignedLight(ScreenZone.Left)?.Reading is not null || AssignedLight(ScreenZone.Right)?.Reading is not null;
-        if (!pendingScreenSync || closing || busy || lightingTask is not null || !assigned)
+        if (!pendingScreenSync || closing || busy || lightingTask is not null || !assigned ||
+            (muteFanLedsDuringSync && PcLighting.IsUpdating))
             return;
 
         pendingScreenSync = false;
@@ -34,9 +54,8 @@ public partial class MainWindow
         if (closing || busy)
             return;
 
-        bool usesFans = UsesFans(mode);
-        bool sharedFansActive = lightingTask is not null && UsesFans(lightingActivity);
-        if (usesFans && PcLighting.IsUpdating && !sharedFansActive)
+        bool usesFans = UsesMusic(mode) || (UsesScreen(mode) && muteFanLedsDuringSync);
+        if (usesFans && PcLighting.IsApplying)
         {
             SetStatus("Wait for the current fan lighting change to finish.");
             return;
@@ -133,16 +152,49 @@ public partial class MainWindow
         }
     }
 
-    private static bool UsesMusic(LightingActivity mode) => mode is LightingActivity.WiZMusic or LightingActivity.Music;
+    private async Task RunScreenFanMuteAsync(CancellationToken token)
+    {
+        try
+        {
+            while (true)
+            {
+                token.ThrowIfCancellationRequested();
+                var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                fanMuteChanged = changed;
+                if (!muteFanLedsDuringSync || !PcLighting.HasMappedOutputs)
+                {
+                    await changed.Task.WaitAsync(token);
+                    continue;
+                }
+                if (PcLighting.IsUpdating)
+                {
+                    await Task.WhenAny(changed.Task, Task.Delay(125, token));
+                    continue;
+                }
+
+                using var muteSession = CancellationTokenSource.CreateLinkedTokenSource(token);
+                Task fans = PcLighting.RunSharedAsync(() => LightingSyncFrame.Solid(default, 0), turnOff: true, muteSession.Token);
+                Task completed = await Task.WhenAny(fans, changed.Task.WaitAsync(muteSession.Token));
+                muteSession.Cancel();
+                try { await fans; }
+                catch (OperationCanceledException) when (completed != fans || token.IsCancellationRequested) { }
+                catch (Exception ex) when (IsLightingFailure(ex) || ex is OperationCanceledException)
+                {
+                    SetStatus($"Screen sync is still running. Could not change the fan LEDs. {ex.Message}");
+                    await changed.Task.WaitAsync(token);
+                }
+            }
+        }
+        finally { fanMuteChanged = null; }
+    }
+
+    private static bool UsesMusic(LightingActivity mode) => mode == LightingActivity.Music;
 
     private static bool UsesScreen(LightingActivity mode) => mode == LightingActivity.Screen;
-
-    private static bool UsesFans(LightingActivity mode) => UsesMusic(mode);
 
     private static string ActivityName(LightingActivity mode) => mode switch
     {
         LightingActivity.Screen => "Screen sync",
-        LightingActivity.WiZMusic => "WiZ music sync",
         LightingActivity.Music => "All lights sync",
         _ => "Side test"
     };
@@ -156,7 +208,7 @@ public partial class MainWindow
         using var session = CancellationTokenSource.CreateLinkedTokenSource(token);
         CancellationToken request = session.Token;
         var originals = await ReadStatesAsync(targets, request);
-        bool fansMapped = UsesFans(mode) && PcLighting.HasMappedOutputs;
+        bool fansMapped = PcLighting.HasMappedOutputs;
         bool followsScreen = UsesScreen(mode);
         if (originals.Count == 0 && (mode != LightingActivity.Music || !fansMapped))
             throw new IOException(followsScreen ? "No assigned WiZ bulbs could be reached." : "No selected lights could be reached.");
@@ -167,8 +219,8 @@ public partial class MainWindow
         var changed = new HashSet<LightEntry>();
         screenSyncOriginals = originals;
         LightingSyncFrame shared = music?.ReadFrame() ?? LightingSyncFrame.Solid(new RgbColor(189, 168, 255));
-        Task fanTask = fansMapped
-            ? PcLighting.RunSharedAsync(() => Volatile.Read(ref shared), turnOff: mode == LightingActivity.WiZMusic, request)
+        Task fanTask = followsScreen ? RunScreenFanMuteAsync(request)
+            : fansMapped ? PcLighting.RunSharedAsync(ReadMusicFanFrame, turnOff: false, request)
             : Task.Delay(Timeout.Infinite, request);
         Task bulbTask = StreamFramesAsync();
         try
@@ -189,6 +241,12 @@ public partial class MainWindow
 
 
 
+        LightingSyncFrame ReadMusicFanFrame()
+        {
+            LightingSyncFrame frame = Volatile.Read(ref shared);
+            return muteFanLedsDuringSync ? frame with { Brightness = 0 } : frame;
+        }
+
         async Task StreamFramesAsync()
         {
             var leftFilter = new ScreenColorFilter();
@@ -202,8 +260,7 @@ public partial class MainWindow
             string status = mode switch
             {
                 LightingActivity.Screen => $"Following screen colors and brightness on {connected}.",
-                LightingActivity.WiZMusic => $"Following Windows audio on {connected}{(fansMapped ? " with fan LEDs off" : "")}.",
-                _ => $"Following Windows audio on {connected}{(fansMapped ? " and mapped fans" : "")}."
+                _ => $"Following Windows audio on {connected}."
             };
             SetStatus(status);
             bool firstFrame = true;

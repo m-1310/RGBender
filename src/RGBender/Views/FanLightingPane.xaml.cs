@@ -31,6 +31,7 @@ public partial class FanLightingPane : UserControl
     }
 
     internal bool IsUpdating => busy || sharedControl;
+    internal bool IsApplying => busy;
     internal bool HasMappedOutputs => outputs.Count > 0;
 
     internal async Task<bool> RestoreAsync(IReadOnlyList<FanOutput> desired)
@@ -388,7 +389,7 @@ public partial class FanLightingPane : UserControl
                 Status.Text = "Turning fan LEDs off…";
                 sharedFrames = Task.Run(() => connected.BlackoutFansAsync(target, mapped, request));
                 await sharedFrames;
-                Status.Text = "Fan LEDs are off during WiZ Music Sync.";
+                Status.Text = "Fan LEDs are off during screen sync.";
                 await Task.Delay(Timeout.Infinite, request);
                 return;
             }
@@ -399,7 +400,7 @@ public partial class FanLightingPane : UserControl
                 (output, _) => readFrame().Render(output), ready, request));
             await Task.WhenAny(ready.Task, sharedFrames);
             if (ready.Task.IsCompletedSuccessfully)
-                Status.Text = "Fans are following lighting sync.";
+                Status.Text = "Fan LEDs are controlled by music sync.";
             await sharedFrames;
         }
         finally

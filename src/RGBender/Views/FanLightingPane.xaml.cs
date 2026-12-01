@@ -402,7 +402,7 @@ public partial class FanLightingPane : UserControl
                     (output, _) => readFrame().Render(output), ready, request));
                 await Task.WhenAny(ready.Task, sharedFrames);
                 if (ready.Task.IsCompletedSuccessfully)
-                    Status.Text = "Fans are following lighting sync at 100% brightness.";
+                    Status.Text = "Fans are following lighting sync.";
                 await sharedFrames;
             }
         }

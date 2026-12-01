@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.14
+
+- Make Music Sync pulse both WiZ bulbs and mapped fans from 0 to 100 percent brightness using the same color and beat envelope.
+- Fade Music Sync to off in silence and display live music brightness in Lighting sync.
+
 ## 0.2.13
 
 - Add Music Sync for WiZ bulbs and mapped fan LEDs using Windows playback audio.

@@ -7,7 +7,7 @@ RGBender is a Windows x64 desktop app for WiZ lighting, Gigabyte fan LEDs, and l
 ## Features
 
 - **WiZ lights** discovers compatible bulbs on the local network. Set power, color, and brightness for each bulb, assign left and right positions, or sync bulb colors to the primary display.
-- **Music and screen sync** drives WiZ bulbs and mapped fans together at 100% brightness. Music Sync follows playback on the default Windows audio output. Screen Sync follows the primary display. Blackout switches both off and restores their previous state on demand.
+- **Music and screen sync** drives WiZ bulbs and mapped fans together. Music Sync follows playback on the default Windows audio output, pulsing from zero in silence up to full brightness on strong beats. Screen Sync follows the primary display at 100% brightness. Blackout switches both off and restores their previous state on demand.
 - **Fan lighting** controls LEDs on mapped Gigabyte RGB and ARGB headers. Effects include Static, Breathing, Pulse, Spectrum, Wave, Color Fade, Chase, and Off. The speed slider shows the duration of a full cycle. Fan speed is managed separately by the motherboard.
 - **Lighting profiles** save WiZ and fan lighting together. RGBender restores active settings at launch and can continue playback in the system tray.
 - **Hardware monitor** groups live CPU, GPU, memory, storage, and network readings. Available sensors vary by hardware and drivers.

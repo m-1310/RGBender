@@ -664,6 +664,8 @@ public partial class MainWindow : Window
         LeftAssignment.ToolTip = LeftAssignment.Text;
         RightAssignment.ToolTip = RightAssignment.Text;
         bool active = lightingTask is not null;
+        if (!active || lightingActivity != LightingActivity.Music)
+            SyncBrightnessHint.Text = "Music 0–100% · Screen 100%";
         bool canStop = active && !closing && lightingCancellation?.IsCancellationRequested != true;
         bool canSwitch = canStop && !busy;
         bool fansMapped = PcLighting?.HasMappedOutputs == true;

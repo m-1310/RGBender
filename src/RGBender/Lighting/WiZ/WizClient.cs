@@ -140,6 +140,15 @@ internal sealed class WizClient
             await SetAsync(light, new { state = desired.IsOn }, token);
     }
 
+    public static object SyncColorCommand(RgbColor color, int brightness)
+    {
+        // Keep the local dimming command in the supported range and use RGB levels for the last 1–9%.
+        const int minimumDimming = 10;
+        if (brightness < minimumDimming)
+            color = EffectColors.Blend(default, color, (double)brightness / minimumDimming);
+        return ColorCommand(color, Math.Max(minimumDimming, brightness));
+    }
+
     public static object ColorCommand(RgbColor color, int brightness) => new
     {
         state = true, r = color.Red, g = color.Green, b = color.Blue, c = 0, w = 0, dimming = brightness

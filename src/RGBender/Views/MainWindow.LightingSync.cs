@@ -231,14 +231,17 @@ public partial class MainWindow
             var leftFilter = new ScreenColorFilter();
             var rightFilter = new ScreenColorFilter();
             var clock = Stopwatch.StartNew();
-            var sent = new Dictionary<LightEntry, RgbColor>();
+            var sent = new Dictionary<LightEntry, (RgbColor Color, int Brightness)>();
             double previousSample = 0;
             string source = music is null ? "the primary display" : "music playing on this PC";
             string connected = $"{originals.Count} WiZ {(originals.Count == 1 ? "bulb" : "bulbs")}";
-            SetStatus($"Following {source} at 100% brightness on {connected}{(fansMapped ? " and mapped fans" : "")}.");
-            LeftSwatch.Background = BrushFor(shared.Left);
-            RightSwatch.Background = BrushFor(shared.Right);
-            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(music is null ? 160 : 125));
+            string brightnessMode = music is null ? "100% brightness" : "beat-reactive brightness";
+            SetStatus($"Following {source} with {brightnessMode} on {connected}{(fansMapped ? " and mapped fans" : "")}.");
+            LeftSwatch.Background = BrushFor(shared.Preview(shared.Left));
+            RightSwatch.Background = BrushFor(shared.Preview(shared.Right));
+            if (music is not null)
+                SyncBrightnessHint.Text = $"Music brightness {shared.Brightness}%";
+            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(music is null ? 160 : 100));
             do
             {
                 request.ThrowIfCancellationRequested();
@@ -264,25 +267,36 @@ public partial class MainWindow
                 if (frame != previous)
                 {
                     Volatile.Write(ref shared, frame);
-                    if (frame.Left != previous.Left)
-                        LeftSwatch.Background = BrushFor(frame.Left);
-                    if (frame.Right != previous.Right)
-                        RightSwatch.Background = BrushFor(frame.Right);
+                    if (frame.Left != previous.Left || frame.Brightness != previous.Brightness)
+                        LeftSwatch.Background = BrushFor(frame.Preview(frame.Left));
+                    if (frame.Right != previous.Right || frame.Brightness != previous.Brightness)
+                        RightSwatch.Background = BrushFor(frame.Preview(frame.Right));
+                    if (music is not null && frame.Brightness != previous.Brightness)
+                        SyncBrightnessHint.Text = $"Music brightness {frame.Brightness}%";
                 }
                 await Task.WhenAll(originals.Keys.Select(async light =>
                 {
                     RgbColor color = light.Zone == ScreenZone.Right ? frame.Right : frame.Left;
-                    if (sent.TryGetValue(light, out var last) && ColorDistance(last, color) < 4)
+                    int brightness = frame.Brightness;
+                    bool hasLast = sent.TryGetValue(light, out var last);
+                    if (hasLast && last.Brightness == brightness && (brightness == 0 || ColorDistance(last.Color, color) < 4))
                         return;
 
-                    changed.Add(light);
-                    WizReading before = await wiz.SetAsync(light.Settings, WizClient.ColorCommand(color, 100), request, quick: true);
-                    sent[light] = color;
-                    if (light.Reading is not { IsOn: true, Brightness: 100 })
+                    bool isOn = brightness > 0;
+                    bool wasOn = hasLast ? last.Brightness > 0 : originals[light].IsOn;
+                    if (isOn || wasOn)
                     {
-                        light.Update(before with { IsOn = true, Color = color, Brightness = 100, Scene = 0 });
-                        UpdateControls();
+                        changed.Add(light);
+                        var command = isOn ? WizClient.SyncColorCommand(color, brightness) : new { state = false };
+                        WizReading before = await wiz.SetAsync(light.Settings, command, request, quick: true);
+                        if (light.Reading?.IsOn != isOn)
+                        {
+                            light.Update(isOn ? before with { IsOn = true, Color = color, Brightness = Math.Max(10, brightness), Scene = 0 }
+                                : before with { IsOn = false });
+                            UpdateControls();
+                        }
                     }
+                    sent[light] = (color, brightness);
                 }));
             }
             while (await timer.WaitForNextTickAsync(request));

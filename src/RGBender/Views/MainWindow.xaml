@@ -213,7 +213,7 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <DockPanel Grid.ColumnSpan="3" Margin="0,0,0,11">
-                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource MutedText}" Text="100% brightness during sync"/>
+                        <TextBlock x:Name="SyncBrightnessHint" DockPanel.Dock="Right" Style="{StaticResource MutedText}" Text="Music 0–100% · Screen 100%"/>
                         <TextBlock Style="{StaticResource PanelTitle}" Text="Lighting sync"/>
                     </DockPanel>
                     <Grid Grid.Row="1">

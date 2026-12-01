@@ -52,7 +52,7 @@ internal static class AppMaintenance
             run.SetValue(RunName, $"{oldCommand} --startup", RegistryValueKind.String);
     }
 
-    public static void ValidateInstaller(string package)
+    public static void ValidateInstaller(string package, Version? expected = null)
     {
         if (!string.Equals(Path.GetExtension(package), ".msi", StringComparison.OrdinalIgnoreCase))
             throw new IOException("Select an RGBender MSI installer.");
@@ -64,6 +64,9 @@ internal static class AppMaintenance
                 !System.Version.TryParse(ReadProperty(database, "ProductVersion"), out Version? candidate) ||
                 !string.Equals(ReadProperty(database, "ProductName"), "RGBender", StringComparison.Ordinal))
                 throw new IOException("That file is not an RGBender installer.");
+
+            if (expected is not null && candidate != expected)
+                throw new InvalidDataException("The installer version does not match the GitHub release.");
 
             if (candidate < new Version(Version.Major, Version.Minor, Math.Max(0, Version.Build)))
                 throw new IOException("Choose the current or a newer RGBender installer.");
@@ -81,7 +84,7 @@ internal static class AppMaintenance
         var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "msiexec.exe")) { UseShellExecute = true };
         start.ArgumentList.Add("/i");
         start.ArgumentList.Add(package);
-        using Process? process = Process.Start(start);
+        using Process process = Process.Start(start) ?? throw new IOException("Windows Installer could not be started.");
     }
 
     private static string ReadProperty(uint database, string property)

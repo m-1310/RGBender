@@ -49,8 +49,18 @@
                 <StackPanel>
                     <TextBlock Text="Installation and updates" Style="{DynamicResource PanelTitle}"/>
                     <TextBlock x:Name="VersionText" Style="{DynamicResource MutedText}" Margin="0,5,0,9"/>
-                    <Button Content="Open RGBender installer…" Click="InstallClicked" HorizontalAlignment="Left"/>
-                    <TextBlock Style="{DynamicResource MutedText}" Text="Choose a current or newer RGBender MSI. Updates keep your saved settings." TextWrapping="Wrap" Margin="0,7,0,0"/>
+                    <WrapPanel>
+                        <Button x:Name="CheckUpdates" Content="Check for updates" Click="CheckUpdatesClicked" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,6"/>
+                        <Button x:Name="DownloadUpdate" Content="Download installer" Click="DownloadUpdateClicked" Visibility="Collapsed" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,6"/>
+                        <Button x:Name="RunUpdate" Content="Run installer" Click="RunUpdateClicked" Visibility="Collapsed" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,6"/>
+                        <Button x:Name="ViewRelease" Content="View release" Click="ViewReleaseClicked" Visibility="Collapsed" Margin="0,0,8,6"/>
+                        <Button x:Name="CancelUpdate" Content="Cancel" Click="CancelUpdateClicked" Visibility="Collapsed" Margin="0,0,8,6"/>
+                        <Button x:Name="OpenLocalInstaller" Content="Open local installer…" Click="InstallClicked" Margin="0,0,0,6"/>
+                    </WrapPanel>
+                    <ProgressBar x:Name="UpdateProgress" Height="5" Maximum="100" Visibility="Collapsed" Margin="0,1,0,6"
+                                 Foreground="{DynamicResource Accent}" AutomationProperties.Name="Installer download progress"/>
+                    <TextBlock x:Name="UpdateStatus" Style="{DynamicResource MutedText}" TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Polite"/>
                 </StackPanel>
             </Border>
             <TextBlock x:Name="Status" Style="{DynamicResource MutedText}" TextWrapping="Wrap" Margin="1,10,0,0" AutomationProperties.LiveSetting="Polite"/>

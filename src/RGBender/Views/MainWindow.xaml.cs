@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     private readonly WizClient wiz = new();
     private readonly SettingsStore store = new();
     private readonly CancellationTokenSource lifetime = new();
+    internal CancellationToken ClosingToken => lifetime.Token;
     private readonly DispatcherTimer refreshTimer = new() { Interval = TimeSpan.FromSeconds(12) };
     private bool busy;
     private bool closing;

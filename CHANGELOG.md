@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.21
+
+- Check GitHub for stable releases from Settings, download the Windows x64 installer with progress, and verify its SHA-256 before running it.
+- Keep the local installer picker available. In-app updates preserve saved lighting and preferences.
+
 ## 0.2.20
 
 - Add a saved fan LED toggle that works during either Screen Sync or Music Sync.

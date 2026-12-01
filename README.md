@@ -18,6 +18,8 @@ Razer lighting is disabled in 0.2.8. Existing Razer settings are retained for co
 
 Open the Windows x64 MSI from [Releases](../../releases) when an installer is available, or [build one locally](BUILD.md). The MSI installs per user and includes the RGBender runtime, a private OpenRGB engine, and dependency notices. Local builds are unsigned.
 
+To update, open **Settings → Installation and updates → Check for updates**. When a stable release is available, you can view its release notes and download its Windows x64 installer. RGBender verifies the download against the SHA-256 published by GitHub before enabling **Run installer**. You can also choose an MSI with **Open local installer…**. Updates keep your saved lighting and preferences.
+
 In **WiZ lights**, enable local communication in the WiZ app, then discover your bulbs or add them by private IPv4 address. In **Fan lighting**, map the header that is physically connected to your fan LEDs and enter the actual LED count for an addressable header. Use **Apply and save** to remember the effect on that output.
 
 In **Lighting sync** on the **WiZ lights** tab, choose **WiZ screen sync** or **Music sync** and use **Fan LEDs off during sync** to change the fan behavior. The toggle works while sync is active and remembers its setting. Screen Sync uses the selected fan effect when the toggle is clear. Music Sync includes the fans when the toggle is clear. Assign at least one WiZ bulb to a screen edge for Screen Sync.

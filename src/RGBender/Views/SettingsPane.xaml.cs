@@ -163,9 +163,9 @@ public partial class SettingsPane : UserControl
             AppMaintenance.LaunchInstaller(picker.FileName);
             (window as MainWindow)?.RequestExit();
         }
-        catch (Exception ex) when (ex is IOException or Win32Exception or InvalidOperationException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception or InvalidOperationException)
         {
-            Status.Text = ex.Message;
+            UpdateStatus.Text = ex.Message;
         }
     }
 }

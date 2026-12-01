@@ -149,6 +149,17 @@ internal sealed class WizClient
         return ColorCommand(color, Math.Max(minimumDimming, brightness));
     }
 
+    public static object ScreenColorCommand(RgbColor color, int brightness)
+    {
+        if (brightness < 10)
+            color = EffectColors.Blend(default, color, brightness / 10.0);
+
+        // Move the neutral component to the bulb's cool-white emitter and keep the colored component on RGB.
+        int white = Math.Min(color.Red, Math.Min(color.Green, color.Blue));
+        return new { state = true, r = color.Red - white, g = color.Green - white, b = color.Blue - white,
+            c = white, w = 0, dimming = Math.Max(10, brightness) };
+    }
+
     public static object ColorCommand(RgbColor color, int brightness) => new
     {
         state = true, r = color.Red, g = color.Green, b = color.Blue, c = 0, w = 0, dimming = brightness

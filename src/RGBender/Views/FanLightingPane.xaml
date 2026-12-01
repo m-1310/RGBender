@@ -5,8 +5,8 @@
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <DockPanel Margin="0,0,0,16">
                 <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
-                    <Button Content="Music sync" Click="SharedLightingClicked" Margin="0,0,7,0"
-                            ToolTip="Open Music Sync for WiZ bulbs and mapped fans."/>
+                    <Button Content="All lights sync" Click="SharedLightingClicked" Margin="0,0,7,0"
+                            ToolTip="Open the shared music sync for WiZ bulbs and mapped fans."/>
                     <Button x:Name="RefreshButton" Content="_Refresh headers" Click="RefreshClicked"/>
                 </WrapPanel>
                 <StackPanel><TextBlock Text="Fan lighting" FontSize="27" FontWeight="SemiBold"/>

@@ -356,8 +356,7 @@ public partial class FanLightingPane : UserControl
         }
     }
 
-    internal async Task RunSharedAsync(Func<LightingSyncFrame> readFrame, bool blackout,
-        TaskCompletionSource ready, CancellationToken token)
+    internal async Task RunSharedAsync(Func<LightingSyncFrame> readFrame, CancellationToken token)
     {
         if (IsUpdating)
             throw new IOException("Wait for the current fan lighting change to finish.");
@@ -387,24 +386,14 @@ public partial class FanLightingPane : UserControl
                 previous.Add(output.Header, target.LedColors.AsSpan(offset, checked((int)zone.LedCount)).ToArray());
             }
 
-            Status.Text = blackout ? "Turning off mapped fan lighting…" : "Starting shared fan lighting…";
-            if (blackout)
-            {
-                sharedFrames = Task.Run(() => connected.BlackoutFansAsync(target, mapped, request));
-                await sharedFrames;
-                Status.Text = "Fan lighting is blacked out.";
-                ready.TrySetResult();
-                await Task.Delay(Timeout.Infinite, request);
-            }
-            else
-            {
-                sharedFrames = Task.Run(() => connected.RunFanAnimationAsync(target, mapped,
-                    (output, _) => readFrame().Render(output), ready, request));
-                await Task.WhenAny(ready.Task, sharedFrames);
-                if (ready.Task.IsCompletedSuccessfully)
-                    Status.Text = "Fans are following lighting sync.";
-                await sharedFrames;
-            }
+            Status.Text = "Starting shared fan lighting…";
+            var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            sharedFrames = Task.Run(() => connected.RunFanAnimationAsync(target, mapped,
+                (output, _) => readFrame().Render(output), ready, request));
+            await Task.WhenAny(ready.Task, sharedFrames);
+            if (ready.Task.IsCompletedSuccessfully)
+                Status.Text = "Fans are following lighting sync.";
+            await sharedFrames;
         }
         finally
         {

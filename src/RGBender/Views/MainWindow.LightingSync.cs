@@ -11,12 +11,12 @@ namespace RGBender;
 
 public partial class MainWindow
 {
-    private enum LightingActivity { Screen, Music, ScreenAndMusic, Blackout, SideTest }
+    private enum LightingActivity { Screen, WiZMusic, Music, ScreenAndMusic, SideTest }
 
     private async void SyncClicked(object sender, RoutedEventArgs e) => await RunLightingAsync(LightingActivity.Screen);
     private async void MusicClicked(object sender, RoutedEventArgs e) => await RunLightingAsync(LightingActivity.Music);
     private async void ScreenAndMusicClicked(object sender, RoutedEventArgs e) => await RunLightingAsync(LightingActivity.ScreenAndMusic);
-    private async void BlackoutClicked(object sender, RoutedEventArgs e) => await RunLightingAsync(LightingActivity.Blackout);
+    private async void WiZMusicClicked(object sender, RoutedEventArgs e) => await RunLightingAsync(LightingActivity.WiZMusic);
     private async void TestClicked(object sender, RoutedEventArgs e) => await RunLightingAsync(LightingActivity.SideTest);
 
     internal void ShowSharedLighting()
@@ -106,7 +106,7 @@ public partial class MainWindow
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
-            result = mode == LightingActivity.Blackout ? "Blackout ended. Previous lighting restored." : $"{operation} stopped.";
+            result = $"{operation} stopped.";
         }
         catch (Exception ex) when (IsLightingFailure(ex) || ex is OperationCanceledException)
         {
@@ -139,18 +139,18 @@ public partial class MainWindow
         }
     }
 
-    private static bool UsesMusic(LightingActivity mode) => mode is LightingActivity.Music or LightingActivity.ScreenAndMusic;
+    private static bool UsesMusic(LightingActivity mode) => mode is LightingActivity.WiZMusic or LightingActivity.Music or LightingActivity.ScreenAndMusic;
 
     private static bool UsesScreen(LightingActivity mode) => mode is LightingActivity.Screen or LightingActivity.ScreenAndMusic;
 
-    private static bool UsesFans(LightingActivity mode) => UsesMusic(mode) || mode == LightingActivity.Blackout;
+    private static bool UsesFans(LightingActivity mode) => mode is LightingActivity.Music or LightingActivity.ScreenAndMusic;
 
     private static string ActivityName(LightingActivity mode) => mode switch
     {
         LightingActivity.Screen => "Screen sync",
-        LightingActivity.Music => "Music sync",
+        LightingActivity.WiZMusic => "WiZ music sync",
+        LightingActivity.Music => "All lights sync",
         LightingActivity.ScreenAndMusic => "Screen + music sync",
-        LightingActivity.Blackout => "Blackout",
         _ => "Side test"
     };
 
@@ -164,7 +164,6 @@ public partial class MainWindow
         CancellationToken request = session.Token;
         var originals = await ReadStatesAsync(targets, request);
         bool fansMapped = UsesFans(mode) && PcLighting.HasMappedOutputs;
-        bool blackout = mode == LightingActivity.Blackout;
         bool followsScreen = UsesScreen(mode);
         if (originals.Count == 0 && (followsScreen || !fansMapped))
             throw new IOException(followsScreen ? "No assigned WiZ bulbs could be reached." : "No selected lights could be reached.");
@@ -175,11 +174,10 @@ public partial class MainWindow
         var changed = new HashSet<LightEntry>();
         screenSyncOriginals = originals;
         LightingSyncFrame shared = music?.ReadFrame() ?? LightingSyncFrame.Solid(new RgbColor(189, 168, 255));
-        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        string? fanBlackoutFailure = null;
-
-        Task fanTask = fansMapped ? DriveFansAsync() : HoldWithNoFansAsync();
-        Task bulbTask = blackout ? BlackoutBulbsAsync() : StreamFramesAsync();
+        Task fanTask = fansMapped
+            ? PcLighting.RunSharedAsync(() => Volatile.Read(ref shared), request)
+            : Task.Delay(Timeout.Infinite, request);
+        Task bulbTask = StreamFramesAsync();
         try
         {
             await await Task.WhenAny(fanTask, bulbTask);
@@ -191,58 +189,12 @@ public partial class MainWindow
             catch (OperationCanceledException) when (session.IsCancellationRequested) { }
             finally
             {
-                try { await RestoreLightsAsync(originals, changed, powerOnly: blackout); }
+                try { await RestoreLightsAsync(originals, changed); }
                 finally { screenSyncOriginals = null; }
             }
         }
 
-        async Task DriveFansAsync()
-        {
-            try { await PcLighting.RunSharedAsync(() => Volatile.Read(ref shared), blackout, ready, request); }
-            catch (Exception ex) when (blackout && (IsLightingFailure(ex) || ex is OperationCanceledException) &&
-                !request.IsCancellationRequested)
-            {
-                fanBlackoutFailure = ex is OperationCanceledException ? "Fan lighting timed out." : ex.Message;
-                ready.TrySetResult();
-                await Task.Delay(Timeout.Infinite, request);
-            }
-        }
 
-        Task HoldWithNoFansAsync()
-        {
-            ready.TrySetResult();
-            return Task.Delay(Timeout.Infinite, request);
-        }
-
-        async Task BlackoutBulbsAsync()
-        {
-            var failures = targets.Where(light => !originals.ContainsKey(light)).Select(light => light.Name).ToList();
-            string?[] unconfirmed = await Task.WhenAll(originals.Where(pair => pair.Value.IsOn).Select(async pair =>
-            {
-                LightEntry light = pair.Key;
-                changed.Add(light);
-                try
-                {
-                    var off = await wiz.SetAndConfirmAsync(light.Settings, new { state = false }, reading => !reading.IsOn, request);
-                    light.Update(off);
-                    return null;
-                }
-                catch (Exception ex) when (IsLightingFailure(ex))
-                {
-                    return light.Name;
-                }
-            }));
-            failures.AddRange(unconfirmed.OfType<string>());
-            await ready.Task.WaitAsync(request);
-            if (originals.Count == 0 && fanBlackoutFailure is not null)
-                throw new IOException($"No lighting could be confirmed off. {fanBlackoutFailure}");
-
-            string bulbs = failures.Count == 0 ? "" : $" Could not confirm off for {string.Join(", ", failures)}.";
-            string fans = fanBlackoutFailure is null ? "" : $" Fans: {fanBlackoutFailure}";
-            SetStatus($"Blackout active.{bulbs}{fans}");
-            UpdateControls();
-            await Task.Delay(Timeout.Infinite, request);
-        }
 
         async Task StreamFramesAsync()
         {
@@ -259,45 +211,44 @@ public partial class MainWindow
                 _ => $"Following Windows audio on {connected}{(fansMapped ? " and mapped fans" : "")}."
             };
             SetStatus(status);
-            LeftSwatch.Background = BrushFor(shared.Preview(shared.Left));
-            RightSwatch.Background = BrushFor(shared.Preview(shared.Right));
-            if (music is not null)
-                SyncBrightnessHint.Text = $"Music brightness {shared.Brightness}%";
+            int previousWizBrightness = -1;
             using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(music is null ? 160 : 100));
             do
             {
                 request.ThrowIfCancellationRequested();
                 LightingSyncFrame frame = music?.ReadFrame() ?? shared;
+                SyncSettings settings = CurrentSyncSettings();
                 if (followsScreen)
                 {
-                    SyncSettings settings = CurrentSyncSettings();
                     var sample = await Task.Run(() => DesktopColorSampler.Capture(settings.EdgeWidth), request);
                     double elapsed = clock.Elapsed.TotalSeconds;
-                    double retention = Math.Pow(settings.Smoothing / 100.0, Math.Max(0.001, elapsed - previousSample) / 0.3);
+                    double retention = Math.Pow(settings.Smoothing / 100.0, Math.Max(0.001, elapsed - previousSample) / 0.15);
                     previousSample = elapsed;
-                    // A dark sample can mean the desktop is locked or the video is protected.
                     frame = frame with
                     {
-                        Left = ScreenColor(sample.Left, leftFilter, retention, shared.Left),
-                        Right = ScreenColor(sample.Right, rightFilter, retention, shared.Right)
+                        Left = ScreenColor(sample.Left, leftFilter, retention),
+                        Right = ScreenColor(sample.Right, rightFilter, retention)
                     };
                 }
 
+                int wizBrightness = frame.Brightness;
                 LightingSyncFrame previous = shared;
                 if (frame != previous)
-                {
                     Volatile.Write(ref shared, frame);
-                    if (frame.Left != previous.Left || frame.Brightness != previous.Brightness)
-                        LeftSwatch.Background = BrushFor(frame.Preview(frame.Left));
-                    if (frame.Right != previous.Right || frame.Brightness != previous.Brightness)
-                        RightSwatch.Background = BrushFor(frame.Preview(frame.Right));
-                    if (music is not null && frame.Brightness != previous.Brightness)
-                        SyncBrightnessHint.Text = $"Music brightness {frame.Brightness}%";
-                }
+
+                bool wizBrightnessChanged = wizBrightness != previousWizBrightness;
+                if (wizBrightnessChanged || frame.Left != previous.Left)
+                    LeftSwatch.Background = BrushFor(EffectColors.Blend(default, frame.Left, wizBrightness / 100.0));
+                if (wizBrightnessChanged || frame.Right != previous.Right)
+                    RightSwatch.Background = BrushFor(EffectColors.Blend(default, frame.Right, wizBrightness / 100.0));
+                if (music is not null && (wizBrightnessChanged || frame.Brightness != previous.Brightness))
+                    SyncBrightnessHint.Text = $"Music brightness {frame.Brightness}%";
+                previousWizBrightness = wizBrightness;
+
                 await Task.WhenAll(originals.Keys.Select(async light =>
                 {
                     RgbColor color = light.Zone == ScreenZone.Right ? frame.Right : frame.Left;
-                    int brightness = frame.Brightness;
+                    int brightness = followsScreen && color == default ? 0 : wizBrightness;
                     bool hasLast = sent.TryGetValue(light, out var last);
                     if (hasLast && last.Brightness == brightness && (brightness == 0 || ColorDistance(last.Color, color) < 4))
                         return;
@@ -307,7 +258,8 @@ public partial class MainWindow
                     if (isOn || wasOn)
                     {
                         changed.Add(light);
-                        var command = isOn ? WizClient.SyncColorCommand(color, brightness) : new { state = false };
+                        object command = !isOn ? new { state = false } : followsScreen
+                            ? WizClient.ScreenColorCommand(color, brightness) : WizClient.SyncColorCommand(color, brightness);
                         WizReading before = await wiz.SetAsync(light.Settings, command, request, quick: true);
                         if (light.Reading?.IsOn != isOn)
                         {
@@ -323,9 +275,8 @@ public partial class MainWindow
         }
     }
 
-    private static RgbColor ScreenColor(RgbColor sample, ScreenColorFilter filter, double retention, RgbColor previous) =>
-        Math.Max(sample.Red, Math.Max(sample.Green, sample.Blue)) < 4 ? previous :
-        LightingSyncFrame.AtFullBrightness(filter.Add(sample, retention));
+    private static RgbColor ScreenColor(RgbColor sample, ScreenColorFilter filter, double retention) =>
+        LightingSyncFrame.AtFullBrightness(filter.Add(sample, sample == default ? 0 : retention));
 
     private Task BlackoutWiZForShutdownAsync()
     {

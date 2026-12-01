@@ -541,7 +541,7 @@ public partial class MainWindow : Window
 
 
 
-    private async Task RestoreLightsAsync(Dictionary<LightEntry, WizReading> originals, HashSet<LightEntry> changed, bool powerOnly = false)
+    private async Task RestoreLightsAsync(Dictionary<LightEntry, WizReading> originals, HashSet<LightEntry> changed)
     {
         using var restoreDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         var failures = await Task.WhenAll(changed.Select(async light =>
@@ -549,14 +549,6 @@ public partial class MainWindow : Window
             WizReading original = originals[light];
             try
             {
-                if (powerOnly)
-                {
-                    var restored = await wiz.SetAndConfirmAsync(light.Settings, new { state = original.IsOn },
-                        reading => reading.IsOn == original.IsOn, restoreDeadline.Token);
-                    light.Update(restored);
-                    return null;
-                }
-
                 try
                 {
                     await wiz.SetAsync(light.Settings, WizClient.RestoreCommand(original with { IsOn = true }), restoreDeadline.Token);
@@ -672,16 +664,17 @@ public partial class MainWindow : Window
         bool screenTargets = left?.Reading is not null || right?.Reading is not null;
         bool screenActive = active && lightingActivity == LightingActivity.Screen;
         bool combinedActive = active && lightingActivity == LightingActivity.ScreenAndMusic;
-        bool sharedTargets = fansMapped || lights.Count > 0;
+        bool wizTargets = lights.Count > 0;
+        bool sharedTargets = fansMapped || wizTargets;
         SyncButton.Content = screenActive ? "Stop WiZ screen s_ync" : "WiZ screen s_ync";
-        MusicButton.Content = active && lightingActivity == LightingActivity.Music ? "Stop _music sync" : "_Music sync";
-        ScreenAndMusicButton.Content = combinedActive ? "Stop screen + m_usic sync" : "Screen + m_usic sync";
-        BlackoutButton.Content = active && lightingActivity == LightingActivity.Blackout ? "Restore _lighting" : "_Blackout";
+        WiZMusicButton.Content = active && lightingActivity == LightingActivity.WiZMusic ? "Stop WiZ m_usic sync" : "WiZ m_usic sync";
+        MusicButton.Content = active && lightingActivity == LightingActivity.Music ? "Stop _all lights sync" : "_All lights sync";
+        ScreenAndMusicButton.Content = combinedActive ? "Stop screen + _music sync" : "Screen + _music sync";
         TestButton.Content = active && lightingActivity == LightingActivity.SideTest ? "Stop _test" : "_Test sides";
         SyncButton.IsEnabled = ((editing || canSwitch) && screenTargets) || (canSwitch && screenActive);
+        WiZMusicButton.IsEnabled = (editing || canSwitch) && wizTargets;
         MusicButton.IsEnabled = (editing || canSwitch) && sharedTargets;
         ScreenAndMusicButton.IsEnabled = ((editing || canSwitch) && screenTargets) || (canSwitch && combinedActive);
-        BlackoutButton.IsEnabled = (editing || canSwitch) && sharedTargets;
         TestButton.IsEnabled = (editing && left?.Reading is not null && right?.Reading is not null) ||
             (canSwitch && lightingActivity == LightingActivity.SideTest);
         SwapButton.IsEnabled = editing && left is not null && right is not null;

@@ -5,9 +5,9 @@ namespace RGBender;
 
 internal static class DesktopColorSampler
 {
-    private const int SampleSide = 24;
+    private const int SampleSide = 32;
     private const int SampleBytes = SampleSide * SampleSide * 4;
-    private const int Halftone = 4;
+    private const int ColorOnColor = 3;
     private const uint SourceCopy = 0x00CC0020;
 
     public static (RgbColor Left, RgbColor Right) Capture(int edgePercent)
@@ -47,29 +47,20 @@ internal static class DesktopColorSampler
             if (previous == 0 || previous == -1)
                 throw new Win32Exception();
 
-            if (SetStretchBltMode(memory, Halftone) == 0 || !SetBrushOrgEx(memory, 0, 0, 0))
+            if (SetStretchBltMode(memory, ColorOnColor) == 0)
                 throw new Win32Exception();
 
             var buffer = new byte[SampleBytes];
-            return (SampleEdge(0), SampleEdge(width - edgeWidth));
+            return (SampleEdge(0, right: false), SampleEdge(width - edgeWidth, right: true));
 
-            RgbColor SampleEdge(int left)
+            RgbColor SampleEdge(int left, bool right)
             {
                 if (!StretchBlt(memory, 0, 0, SampleSide, SampleSide, screen, left, 0, edgeWidth, height, SourceCopy) ||
                     !GdiFlush())
                     throw new Win32Exception();
 
                 Marshal.Copy(pixels, buffer, 0, buffer.Length);
-                int red = 0, green = 0, blue = 0;
-                for (int i = 0; i < buffer.Length; i += 4)
-                {
-                    blue += buffer[i];
-                    green += buffer[i + 1];
-                    red += buffer[i + 2];
-                }
-
-                int count = SampleSide * SampleSide;
-                return new RgbColor((byte)(red / count), (byte)(green / count), (byte)(blue / count));
+                return RepresentEdge(buffer, right);
             }
         }
         finally
@@ -82,6 +73,35 @@ internal static class DesktopColorSampler
                 DeleteDC(memory);
             ReleaseDC(0, screen);
         }
+    }
+
+    private static RgbColor RepresentEdge(ReadOnlySpan<byte> pixels, bool right)
+    {
+        double red = 0, green = 0, blue = 0, total = 0;
+        int visible = 0;
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            int b = pixels[i], g = pixels[i + 1], r = pixels[i + 2];
+            int high = Math.Max(r, Math.Max(g, b));
+            if (high <= 10)
+                continue;
+
+            visible++;
+            int low = Math.Min(r, Math.Min(g, b));
+            double chroma = (high - low) / 255.0;
+            int column = i / 4 % SampleSide;
+            double distance = (double)(right ? SampleSide - 1 - column : column) / (SampleSide - 1);
+            // Favor the visible colors nearest the lamp while keeping the rest of the edge in the blend.
+            double weight = (1 - 0.60 * distance) * (0.20 + 0.80 * high / 255.0) * (1 + 7 * chroma);
+            red += r * weight;
+            green += g * weight;
+            blue += b * weight;
+            total += weight;
+        }
+        // Avoid turning near-black capture noise or small highlights into a full-bright color.
+        return visible < SampleSide * SampleSide * 0.05 || Math.Max(red, Math.Max(green, blue)) <= 32 * total
+            ? default
+            : new RgbColor((byte)Math.Round(red / total), (byte)Math.Round(green / total), (byte)Math.Round(blue / total));
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -128,10 +148,6 @@ internal static class DesktopColorSampler
 
     [DllImport("gdi32.dll", ExactSpelling = true, SetLastError = true)]
     private static extern int SetStretchBltMode(nint dc, int mode);
-
-    [DllImport("gdi32.dll", ExactSpelling = true, SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetBrushOrgEx(nint dc, int x, int y, nint previousOrigin);
 
     [DllImport("gdi32.dll", ExactSpelling = true, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

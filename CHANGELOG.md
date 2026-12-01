@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.16
+
+- Improve screen color sampling at the left and right edges and use the WiZ white emitter for neutral tones.
+- Add a WiZ-only Music Sync option, label the shared audio mode All Lights Sync, and remove the manual Blackout button.
+
 ## 0.2.15
 
 - Limit Screen Sync to assigned WiZ bulbs so mapped fans continue playing their selected effects.

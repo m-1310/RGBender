@@ -11,10 +11,11 @@ namespace RGBender;
 
 public partial class MainWindow
 {
-    private enum LightingActivity { Screen, Music, Blackout, SideTest }
+    private enum LightingActivity { Screen, Music, ScreenAndMusic, Blackout, SideTest }
 
     private async void SyncClicked(object sender, RoutedEventArgs e) => await RunLightingAsync(LightingActivity.Screen);
     private async void MusicClicked(object sender, RoutedEventArgs e) => await RunLightingAsync(LightingActivity.Music);
+    private async void ScreenAndMusicClicked(object sender, RoutedEventArgs e) => await RunLightingAsync(LightingActivity.ScreenAndMusic);
     private async void BlackoutClicked(object sender, RoutedEventArgs e) => await RunLightingAsync(LightingActivity.Blackout);
     private async void TestClicked(object sender, RoutedEventArgs e) => await RunLightingAsync(LightingActivity.SideTest);
 
@@ -27,8 +28,7 @@ public partial class MainWindow
     private void ResumeScreenSyncIfReady()
     {
         bool assigned = AssignedLight(ScreenZone.Left)?.Reading is not null || AssignedLight(ScreenZone.Right)?.Reading is not null;
-        if (!pendingScreenSync || closing || busy || lightingTask is not null || PcLighting.IsUpdating ||
-            (!assigned && !PcLighting.HasMappedOutputs))
+        if (!pendingScreenSync || closing || busy || lightingTask is not null || !assigned)
             return;
 
         pendingScreenSync = false;
@@ -37,8 +37,16 @@ public partial class MainWindow
 
     private async Task RunLightingAsync(LightingActivity mode)
     {
-        if (closing || busy || (lightingTask is null && PcLighting.IsUpdating))
+        if (closing || busy)
             return;
+
+        bool usesFans = UsesFans(mode);
+        bool sharedFansActive = lightingTask is not null && UsesFans(lightingActivity);
+        if (usesFans && PcLighting.IsUpdating && !sharedFansActive)
+        {
+            SetStatus("Wait for the current fan lighting change to finish.");
+            return;
+        }
 
         string operation = ActivityName(mode);
         if (lightingTask is { } running)
@@ -70,10 +78,12 @@ public partial class MainWindow
                 return;
         }
 
-        LightEntry[] targets = mode is LightingActivity.Screen or LightingActivity.SideTest
+        bool usesScreen = UsesScreen(mode);
+        LightEntry[] targets = usesScreen || mode == LightingActivity.SideTest
             ? new[] { AssignedLight(ScreenZone.Left), AssignedLight(ScreenZone.Right) }.OfType<LightEntry>().ToArray()
             : lights.ToArray();
-        if (mode == LightingActivity.SideTest ? targets.Length != 2 : targets.Length == 0 && !PcLighting.HasMappedOutputs)
+        if (mode == LightingActivity.SideTest ? targets.Length != 2 :
+            targets.Length == 0 && (usesScreen || !(usesFans && PcLighting.HasMappedOutputs)))
             return;
         if (mode != LightingActivity.SideTest && !RememberScreenSync(mode == LightingActivity.Screen))
             return;
@@ -129,10 +139,17 @@ public partial class MainWindow
         }
     }
 
+    private static bool UsesMusic(LightingActivity mode) => mode is LightingActivity.Music or LightingActivity.ScreenAndMusic;
+
+    private static bool UsesScreen(LightingActivity mode) => mode is LightingActivity.Screen or LightingActivity.ScreenAndMusic;
+
+    private static bool UsesFans(LightingActivity mode) => UsesMusic(mode) || mode == LightingActivity.Blackout;
+
     private static string ActivityName(LightingActivity mode) => mode switch
     {
         LightingActivity.Screen => "Screen sync",
         LightingActivity.Music => "Music sync",
+        LightingActivity.ScreenAndMusic => "Screen + music sync",
         LightingActivity.Blackout => "Blackout",
         _ => "Side test"
     };
@@ -146,12 +163,13 @@ public partial class MainWindow
         using var session = CancellationTokenSource.CreateLinkedTokenSource(token);
         CancellationToken request = session.Token;
         var originals = await ReadStatesAsync(targets, request);
-        bool fansMapped = PcLighting.HasMappedOutputs;
+        bool fansMapped = UsesFans(mode) && PcLighting.HasMappedOutputs;
         bool blackout = mode == LightingActivity.Blackout;
-        if (originals.Count == 0 && !fansMapped)
-            throw new IOException("No selected lights could be reached.");
+        bool followsScreen = UsesScreen(mode);
+        if (originals.Count == 0 && (followsScreen || !fansMapped))
+            throw new IOException(followsScreen ? "No assigned WiZ bulbs could be reached." : "No selected lights could be reached.");
 
-        await using MusicCapture? music = mode == LightingActivity.Music ? new MusicCapture() : null;
+        await using MusicCapture? music = UsesMusic(mode) ? new MusicCapture() : null;
         if (music is not null)
             await music.StartAsync(request);
         var changed = new HashSet<LightEntry>();
@@ -233,10 +251,14 @@ public partial class MainWindow
             var clock = Stopwatch.StartNew();
             var sent = new Dictionary<LightEntry, (RgbColor Color, int Brightness)>();
             double previousSample = 0;
-            string source = music is null ? "the primary display" : "music playing on this PC";
             string connected = $"{originals.Count} WiZ {(originals.Count == 1 ? "bulb" : "bulbs")}";
-            string brightnessMode = music is null ? "100% brightness" : "beat-reactive brightness";
-            SetStatus($"Following {source} with {brightnessMode} on {connected}{(fansMapped ? " and mapped fans" : "")}.");
+            string status = mode switch
+            {
+                LightingActivity.Screen => $"Following the primary display at 100% brightness on {connected}.",
+                LightingActivity.ScreenAndMusic => $"Screen colors on {connected}{(fansMapped ? ", music colors on fans" : "")}. Brightness follows Windows audio.",
+                _ => $"Following Windows audio on {connected}{(fansMapped ? " and mapped fans" : "")}."
+            };
+            SetStatus(status);
             LeftSwatch.Background = BrushFor(shared.Preview(shared.Left));
             RightSwatch.Background = BrushFor(shared.Preview(shared.Right));
             if (music is not null)
@@ -245,12 +267,8 @@ public partial class MainWindow
             do
             {
                 request.ThrowIfCancellationRequested();
-                LightingSyncFrame frame;
-                if (music is not null)
-                {
-                    frame = music.ReadFrame();
-                }
-                else
+                LightingSyncFrame frame = music?.ReadFrame() ?? shared;
+                if (followsScreen)
                 {
                     SyncSettings settings = CurrentSyncSettings();
                     var sample = await Task.Run(() => DesktopColorSampler.Capture(settings.EdgeWidth), request);
@@ -258,9 +276,11 @@ public partial class MainWindow
                     double retention = Math.Pow(settings.Smoothing / 100.0, Math.Max(0.001, elapsed - previousSample) / 0.3);
                     previousSample = elapsed;
                     // A dark sample can mean the desktop is locked or the video is protected.
-                    frame = new LightingSyncFrame(
-                        ScreenColor(sample.Left, leftFilter, retention, shared.Left),
-                        ScreenColor(sample.Right, rightFilter, retention, shared.Right));
+                    frame = frame with
+                    {
+                        Left = ScreenColor(sample.Left, leftFilter, retention, shared.Left),
+                        Right = ScreenColor(sample.Right, rightFilter, retention, shared.Right)
+                    };
                 }
 
                 LightingSyncFrame previous = shared;

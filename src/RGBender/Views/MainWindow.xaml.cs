@@ -664,19 +664,23 @@ public partial class MainWindow : Window
         LeftAssignment.ToolTip = LeftAssignment.Text;
         RightAssignment.ToolTip = RightAssignment.Text;
         bool active = lightingTask is not null;
-        if (!active || lightingActivity != LightingActivity.Music)
+        if (!active || !UsesMusic(lightingActivity))
             SyncBrightnessHint.Text = "Music 0–100% · Screen 100%";
         bool canStop = active && !closing && lightingCancellation?.IsCancellationRequested != true;
         bool canSwitch = canStop && !busy;
         bool fansMapped = PcLighting?.HasMappedOutputs == true;
-        bool screenTargets = fansMapped || left?.Reading is not null || right?.Reading is not null;
+        bool screenTargets = left?.Reading is not null || right?.Reading is not null;
+        bool screenActive = active && lightingActivity == LightingActivity.Screen;
+        bool combinedActive = active && lightingActivity == LightingActivity.ScreenAndMusic;
         bool sharedTargets = fansMapped || lights.Count > 0;
-        SyncButton.Content = active && lightingActivity == LightingActivity.Screen ? "Stop screen s_ync" : "Screen s_ync";
+        SyncButton.Content = screenActive ? "Stop WiZ screen s_ync" : "WiZ screen s_ync";
         MusicButton.Content = active && lightingActivity == LightingActivity.Music ? "Stop _music sync" : "_Music sync";
+        ScreenAndMusicButton.Content = combinedActive ? "Stop screen + m_usic sync" : "Screen + m_usic sync";
         BlackoutButton.Content = active && lightingActivity == LightingActivity.Blackout ? "Restore _lighting" : "_Blackout";
         TestButton.Content = active && lightingActivity == LightingActivity.SideTest ? "Stop _test" : "_Test sides";
-        SyncButton.IsEnabled = (editing || canSwitch) && screenTargets;
+        SyncButton.IsEnabled = ((editing || canSwitch) && screenTargets) || (canSwitch && screenActive);
         MusicButton.IsEnabled = (editing || canSwitch) && sharedTargets;
+        ScreenAndMusicButton.IsEnabled = ((editing || canSwitch) && screenTargets) || (canSwitch && combinedActive);
         BlackoutButton.IsEnabled = (editing || canSwitch) && sharedTargets;
         TestButton.IsEnabled = (editing && left?.Reading is not null && right?.Reading is not null) ||
             (canSwitch && lightingActivity == LightingActivity.SideTest);

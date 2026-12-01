@@ -1,22 +1,13 @@
 namespace RGBender;
 
-internal sealed record LightingSyncFrame(RgbColor Left, RgbColor Right, int Brightness = 100)
+internal sealed record LightingSyncFrame(RgbColor Left, RgbColor Right, RgbColor FanColor, int Brightness)
 {
-    public static LightingSyncFrame Solid(RgbColor color, int brightness = 100) => new(color, color, brightness);
+    public static LightingSyncFrame Solid(RgbColor color, int brightness = 100) => new(color, color, color, brightness);
 
     public RgbColor Preview(RgbColor color) => EffectColors.Blend(default, color, Brightness / 100.0);
 
-    public uint[] Render(FanOutput output)
-    {
-        int count = checked((int)output.LedCount);
-        var colors = new uint[count];
-        for (int i = 0; i < count; i++)
-        {
-            RgbColor color = EffectColors.Blend(Left, Right, count == 1 ? 0.5 : (double)i / (count - 1));
-            colors[i] = OpenRgbClient.Pack(Preview(AtFullBrightness(color)));
-        }
-        return colors;
-    }
+    public uint[] Render(FanOutput output) =>
+        Enumerable.Repeat(OpenRgbClient.Pack(Preview(FanColor)), checked((int)output.LedCount)).ToArray();
 
     public static RgbColor AtFullBrightness(RgbColor color)
     {

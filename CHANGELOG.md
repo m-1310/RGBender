@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.15
+
+- Limit Screen Sync to assigned WiZ bulbs so mapped fans continue playing their selected effects.
+- Make Music Sync follow loud and quiet passages smoothly.
+- Add Screen + Music Sync with screen colors on WiZ, music colors on fans, and common audio-driven brightness.
+
 ## 0.2.14
 
 - Make Music Sync pulse both WiZ bulbs and mapped fans from 0 to 100 percent brightness using the same color and beat envelope.

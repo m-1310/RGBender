@@ -139,16 +139,13 @@ internal sealed class MusicCapture : IAsyncDisposable
 
 internal sealed class MusicColors
 {
-    private const double NoiseFloor = 0.002;
-    private const double MinimumPeak = 0.06;
+    private const double NoiseFloor = 0.003;
+    private const double FullBrightnessLevel = 0.25;
+    private const double AttackSeconds = 0.10;
+    private const double ReleaseSeconds = 0.22;
+    private const double PacketGraceSeconds = 0.035;
     private readonly object gate = new();
-    private double baseline = 0.012;
-    private double recentPeak = MinimumPeak;
-    private double previousLevel;
     private double envelope;
-    private double hue = 0.63;
-    private double beatStrength;
-    private double lastBeat = double.NegativeInfinity;
     private double lastSignal = double.NegativeInfinity;
 
     public void Push(double rms, double bassRms, double seconds)
@@ -159,27 +156,13 @@ internal sealed class MusicColors
         lock (gate)
         {
             double gap = seconds - lastSignal;
-            double step = Math.Clamp(gap, 0.008, 0.12);
-            double level = 0.65 * bassRms + 0.35 * rms;
-            recentPeak = Math.Max(MinimumPeak, Math.Max(level, recentPeak * Math.Exp(-gap / 3)));
-            double intensity = Math.Sqrt(Math.Clamp((level - NoiseFloor) / (recentPeak - NoiseFloor), 0, 1));
-
-            // Hold the beat crest long enough for both the Wi-Fi bulbs and the wired controller to receive it.
-            if (seconds - lastBeat >= 0.24 && level > Math.Max(0.009, baseline * 1.25) &&
-                (gap > 0.18 || level > previousLevel * 1.08))
-            {
-                hue = (hue + 0.15) % 1;
-                beatStrength = 0;
-                lastBeat = seconds;
-            }
-            if (seconds - lastBeat <= 0.09)
-                beatStrength = Math.Max(beatStrength, Math.Min(1, intensity * 1.15));
-
-            baseline += (level - baseline) * (1 - Math.Exp(-step / 0.4));
-            double target = 0.82 * intensity;
-            double response = target > envelope ? 0.028 : 0.14;
+            envelope = ReleasedLevel(gap);
+            double step = Math.Clamp(gap, 0.008, PacketGraceSeconds);
+            double soundLevel = 0.8 * rms + 0.2 * bassRms;
+            // A fixed reference keeps a long quiet passage dim instead of boosting it toward full brightness.
+            double target = Math.Clamp((soundLevel - NoiseFloor) / (FullBrightnessLevel - NoiseFloor), 0, 1);
+            double response = target > envelope ? AttackSeconds : ReleaseSeconds;
             envelope += (target - envelope) * (1 - Math.Exp(-step / response));
-            previousLevel = level;
             lastSignal = seconds;
         }
     }
@@ -188,14 +171,13 @@ internal sealed class MusicColors
     {
         lock (gate)
         {
-            double quietFor = seconds - lastSignal;
-            double sinceBeat = seconds - lastBeat;
-            double beat = beatStrength * Math.Exp(-Math.Max(0, sinceBeat - 0.12) / 0.13);
-            double level = Math.Max(envelope * Math.Exp(-Math.Max(0, quietFor - 0.03) / 0.13), beat);
-            int brightness = quietFor >= 0.65 ? 0 : (int)Math.Round(level * 100);
-            double phase = (hue + 0.06 * Math.Exp(-sinceBeat * 4)) % 1;
-            RgbColor color = EffectColors.Spectrum(phase, 1, 60);
+            double level = ReleasedLevel(seconds - lastSignal);
+            int brightness = (int)Math.Round(level * 100);
+            RgbColor color = EffectColors.Spectrum(0.60 + 0.25 * level, 1, 60);
             return LightingSyncFrame.Solid(color, brightness);
         }
     }
+
+    private double ReleasedLevel(double gap) => gap >= 1 ? 0 :
+        envelope * Math.Exp(-Math.Max(0, gap - PacketGraceSeconds) / ReleaseSeconds);
 }

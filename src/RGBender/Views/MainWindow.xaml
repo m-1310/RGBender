@@ -244,8 +244,10 @@
                     <WrapPanel Grid.Row="2" Grid.ColumnSpan="3" Margin="0,10,0,0">
                         <Button x:Name="MusicButton" Content="_Music sync" Click="MusicClicked" Style="{StaticResource PrimaryButton}"
                                 Margin="0,0,7,0" ToolTip="Follow music playing on this PC with WiZ bulbs and mapped fans."/>
-                        <Button x:Name="SyncButton" Content="Screen s_ync" Click="SyncClicked" Margin="0,0,7,0"
-                                ToolTip="Follow the primary display with assigned WiZ bulbs and mapped fans."/>
+                        <Button x:Name="SyncButton" Content="WiZ screen s_ync" Click="SyncClicked" Margin="0,0,7,0"
+                                ToolTip="Follow the primary display with the assigned WiZ bulbs."/>
+                        <Button x:Name="ScreenAndMusicButton" Content="Screen + m_usic sync" Click="ScreenAndMusicClicked" Margin="0,0,7,0"
+                                ToolTip="Use screen colors on WiZ and music colors on fans. Brightness follows sound on both."/>
                         <Button x:Name="BlackoutButton" Content="_Blackout" Click="BlackoutClicked" Margin="0,0,7,0"
                                 ToolTip="Turn off WiZ bulbs and mapped fan lighting. Click Restore lighting to bring it back."/>
                         <Button x:Name="TestButton" Content="_Test sides" Click="TestClicked" MinWidth="82" Margin="0,0,7,0"

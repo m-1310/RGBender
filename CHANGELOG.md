@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.17
+
+- Retry interrupted WiZ commands during sync while the other lights keep running.
+
 ## 0.2.16
 
 - Improve screen color sampling at the left and right edges and use the WiZ white emitter for neutral tones.

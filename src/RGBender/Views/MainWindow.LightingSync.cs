@@ -202,6 +202,8 @@ public partial class MainWindow
             var rightFilter = new ScreenColorFilter();
             var clock = Stopwatch.StartNew();
             var sent = new Dictionary<LightEntry, (RgbColor Color, int Brightness)>();
+            var retryAfter = new Dictionary<LightEntry, TimeSpan>();
+            int reportedRetries = 0;
             double previousSample = 0;
             string connected = $"{originals.Count} WiZ {(originals.Count == 1 ? "bulb" : "bulbs")}";
             string status = mode switch
@@ -249,18 +251,37 @@ public partial class MainWindow
                 {
                     RgbColor color = light.Zone == ScreenZone.Right ? frame.Right : frame.Left;
                     int brightness = followsScreen && color == default ? 0 : wizBrightness;
+                    bool retrying = retryAfter.TryGetValue(light, out TimeSpan retryAt);
+                    if (retrying && clock.Elapsed < retryAt)
+                        return;
+
                     bool hasLast = sent.TryGetValue(light, out var last);
-                    if (hasLast && last.Brightness == brightness && (brightness == 0 || ColorDistance(last.Color, color) < 4))
+                    if (!retrying && hasLast && last.Brightness == brightness &&
+                        (brightness == 0 || ColorDistance(last.Color, color) < 4))
                         return;
 
                     bool isOn = brightness > 0;
                     bool wasOn = hasLast ? last.Brightness > 0 : originals[light].IsOn;
-                    if (isOn || wasOn)
+                    if (isOn || wasOn || retrying)
                     {
                         changed.Add(light);
                         object command = !isOn ? new { state = false } : followsScreen
                             ? WizClient.ScreenColorCommand(color, brightness) : WizClient.SyncColorCommand(color, brightness);
-                        WizReading before = await wiz.SetAsync(light.Settings, command, request, quick: true);
+                        using var budget = CancellationTokenSource.CreateLinkedTokenSource(request);
+                        budget.CancelAfter(TimeSpan.FromMilliseconds(320));
+                        WizReading before;
+                        try
+                        {
+                            before = await wiz.SetAsync(light.Settings, command, budget.Token, quick: true);
+                            retryAfter.Remove(light);
+                        }
+                        catch (Exception ex) when (!request.IsCancellationRequested &&
+                            ex is (IOException or SocketException or OperationCanceledException))
+                        {
+                            retryAfter[light] = clock.Elapsed + TimeSpan.FromMilliseconds(650);
+                            return;
+                        }
+
                         if (light.Reading?.IsOn != isOn)
                         {
                             light.Update(isOn ? before with { IsOn = true, Color = color, Brightness = Math.Max(10, brightness), Scene = 0 }
@@ -270,6 +291,12 @@ public partial class MainWindow
                     }
                     sent[light] = (color, brightness);
                 }));
+
+                if (reportedRetries != retryAfter.Count)
+                {
+                    reportedRetries = retryAfter.Count;
+                    SetStatus(reportedRetries == 0 ? status : $"{status} Reconnecting to {reportedRetries} WiZ {(reportedRetries == 1 ? "bulb" : "bulbs")}…");
+                }
             }
             while (await timer.WaitForNextTickAsync(request));
         }

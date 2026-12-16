@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.22
+
+- Raise screen sync brightness for ordinary display colors while keeping dark edges dim.
+- Show when an edge is dark or screen capture is blocked.
+
 ## 0.2.21
 
 - Check GitHub for stable releases from Settings, download the Windows x64 installer with progress, and verify its SHA-256 before running it.

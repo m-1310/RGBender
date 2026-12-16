@@ -296,7 +296,8 @@ public partial class MainWindow
                     LeftSwatch.Background = BrushFor(EffectColors.Blend(default, leftPreview, leftBrightness / 100.0));
                     RightSwatch.Background = BrushFor(EffectColors.Blend(default, rightPreview, rightBrightness / 100.0));
                     SyncBrightnessHint.Text = followsScreen
-                        ? $"WiZ left {leftBrightness}% · Right {rightBrightness}%" : $"Music brightness {frame.Brightness}%";
+                        ? $"WiZ left {ScreenSideBrightness(frame.Left, leftBrightness)} · Right {ScreenSideBrightness(frame.Right, rightBrightness)}"
+                        : $"Music brightness {frame.Brightness}%";
                     firstFrame = false;
                 }
 
@@ -358,6 +359,8 @@ public partial class MainWindow
 
     private static RgbColor ScreenColor(RgbColor sample, ScreenColorFilter filter, double retention) =>
         filter.Add(sample, sample == default ? 0 : retention);
+    private static string ScreenSideBrightness(RgbColor color, int brightness) =>
+        color == default ? "dark / blocked" : $"{brightness}%";
 
     private Task BlackoutWiZForShutdownAsync()
     {

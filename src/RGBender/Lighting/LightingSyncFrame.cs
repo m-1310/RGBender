@@ -12,10 +12,7 @@ internal sealed record LightingSyncFrame(RgbColor Left, RgbColor Right, RgbColor
     public static int ScreenBrightness(RgbColor screenColor, int ceiling)
     {
         double peak = Math.Max(screenColor.Red, Math.Max(screenColor.Green, screenColor.Blue));
-        if (peak == 0 || ceiling <= 0)
-            return 0;
-
-        return (int)Math.Round(ceiling * Math.Pow(Math.Min(1, peak / 160), 0.70));
+        return (int)Math.Round(ceiling * Math.Pow(Math.Min(1, peak / 220), 1.35));
     }
 
     public static RgbColor VividScreenColor(RgbColor sample)

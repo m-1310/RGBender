@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.23
+
+- Restore the previous screen sync brightness curve after user feedback.
+
 ## 0.2.22
 
 - Raise screen sync brightness for ordinary display colors while keeping dark edges dim.
